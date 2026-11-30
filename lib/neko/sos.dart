@@ -26,6 +26,22 @@ String? nekoServiceToken(Iterable<String> urls, Iterable<String> origins) {
   return null;
 }
 
+/// Where an SOS about our [profile] URL goes, in order: the profile's own
+/// origin, its [mirrors], then the settings [endpoints], each origin once.
+List<String> nekoSosOrigins(
+  String profile, {
+  required Iterable<String> mirrors,
+  required Iterable<String> endpoints,
+}) {
+  final origins = <String>{};
+  for (final url in [profile, ...mirrors, ...endpoints]) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) continue;
+    origins.add(uri.origin);
+  }
+  return origins.toList();
+}
+
 /// What the app tells the service with an SOS (the bot's AGENTS.md,
 /// section 41): no addresses, no history, only facts about the app.
 Map<String, Object?> nekoSosReport({

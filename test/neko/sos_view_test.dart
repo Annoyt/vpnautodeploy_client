@@ -1,6 +1,8 @@
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/neko/brand.dart';
 import 'package:fl_clash/neko/links.dart';
+import 'package:fl_clash/neko/quota.dart';
+import 'package:fl_clash/neko/remote_settings.dart';
 import 'package:fl_clash/neko/sos.dart';
 import 'package:fl_clash/neko/sos_view.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -16,12 +18,18 @@ import '../helpers/test_profiles.dart';
 import 'neko_ui.dart';
 
 const _token = '0123456789abcdef0123456789abcdef';
-const _ours = 'https://autonekovpn.duckdns.org:9443/sub/$_token?format=clash';
-const _emergency =
-    'https://autonekovpn.duckdns.org:9443/sub/$_token'
-    '?format=clash&emergency=1';
+const _main = 'https://autonekovpn.duckdns.org:9443';
+const _mirror = 'https://sub.nekoweather.xyz:2096';
+const _radar = 'https://radar.example:8443';
+const _ours = '$_main/sub/$_token?format=clash';
+const _onRadar = '$_radar/sub/$_token?format=clash';
+const _emergency = '$_main/sub/$_token?format=clash&emergency=1';
 
-typedef _Sent = ({String token, Map<String, Object?> report});
+typedef _Sent = ({
+  String token,
+  Map<String, Object?> report,
+  List<String> origins,
+});
 
 ProviderContainer _container(WidgetTester tester, List<Profile> profiles) {
   tester.view.physicalSize = const Size(800, 1400);
@@ -42,8 +50,11 @@ ProviderContainer _container(WidgetTester tester, List<Profile> profiles) {
 Future<List<_Sent>> _pump(
   WidgetTester tester,
   List<Profile> profiles,
-  NekoSosAnswer? answer,
-) async {
+  NekoSosAnswer? answer, {
+  NekoSettings? settings,
+  NekoPlan? plan,
+  List<String> mirrors = const [],
+}) async {
   final sent = <_Sent>[];
   await tester.pumpWidget(
     UncontrolledProviderScope(
@@ -51,9 +62,11 @@ Future<List<_Sent>> _pump(
       child: TestApp(
         child: NekoSosView(
           network: () async => 'wifi',
-          settings: () async => null,
+          settings: () async => settings,
+          plan: (_) async => plan,
+          mirrors: (_) async => mirrors,
           send: (token, report, origins) async {
-            sent.add((token: token, report: report));
+            sent.add((token: token, report: report, origins: [...origins]));
             return answer;
           },
         ),
@@ -133,6 +146,44 @@ void main() {
     expect(find.text(nekoSosNoProfile), findsOneWidget);
     expect(find.text(nekoSosBot), findsOneWidget);
     expect(find.text(nekoSosCopy), findsNothing);
+  });
+
+  testWidgets('its own address first, then its mirrors, then the rest', (
+    tester,
+  ) async {
+    final sent = await _pump(
+      tester,
+      [Profile.normal(url: _onRadar)],
+      const NekoSosAnswer(status: 'reported', lines: []),
+      plan: const NekoPlan(paid: false),
+      mirrors: ['$_mirror/sub/$_token?format=clash'],
+    );
+    expect(sent.single.token, _token);
+    expect(sent.single.origins, [_radar, _mirror, _main]);
+  });
+
+  testWidgets('a profile on the old address starts there', (tester) async {
+    final sent = await _pump(
+      tester,
+      [Profile.normal(url: _ours)],
+      const NekoSosAnswer(status: 'reported', lines: []),
+      mirrors: ['$_radar/sub/$_token', '$_mirror/sub/$_token'],
+    );
+    expect(sent.single.origins, [_main, _radar, _mirror]);
+  });
+
+  testWidgets('the signed settings can name the address', (tester) async {
+    final sent = await _pump(
+      tester,
+      [Profile.normal(url: _onRadar)],
+      const NekoSosAnswer(status: 'reported', lines: []),
+      settings: const NekoSettings(
+        version: 3,
+        endpoints: [_main, _radar, _mirror],
+      ),
+    );
+    expect(sent.single.token, _token);
+    expect(sent.single.origins, [_radar, _main, _mirror]);
   });
 
   testWidgets('no network at all: a letter to support', (tester) async {
