@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -11,6 +12,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'brand.dart';
 import 'links.dart';
+import 'mirrors.dart';
+import 'netstat.dart';
+import 'quota.dart';
 import 'remote_settings.dart';
 import 'sos.dart';
 
@@ -40,12 +44,21 @@ typedef NekoSosSend =
 /// /api/neko/sos), shows what works right now and offers the emergency
 /// profile; with no answer from any address, the bot and a copy.
 class NekoSosView extends ConsumerStatefulWidget {
-  const NekoSosView({super.key, this.send, this.network, this.settings});
+  const NekoSosView({
+    super.key,
+    this.send,
+    this.network,
+    this.settings,
+    this.plan,
+    this.mirrors,
+  });
 
-  /// Replaced in tests; the service, the device and the store by default.
+  /// Replaced in tests; the service, the device and the stores by default.
   final NekoSosSend? send;
   final Future<String?> Function()? network;
   final Future<NekoSettings?> Function()? settings;
+  final Future<NekoPlan?> Function(int profileId)? plan;
+  final Future<List<String>> Function(int profileId)? mirrors;
 
   @override
   ConsumerState<NekoSosView> createState() => _NekoSosViewState();
@@ -71,6 +84,22 @@ class _NekoSosViewState extends ConsumerState<NekoSosView> {
     );
   }
 
+  Future<({Profile profile, String token})?> _ours(
+    Iterable<String> endpoints,
+  ) async {
+    final plan = widget.plan ?? NekoPlanStore.of;
+    final current = ref.read(currentProfileProvider);
+    for (final profile in [?current, ...ref.read(profilesProvider)]) {
+      final token = nekoNetstatToken(
+        profile.url,
+        planned: await plan(profile.id) != null,
+        origins: endpoints,
+      );
+      if (token != null) return (profile: profile, token: token);
+    }
+    return null;
+  }
+
   Future<void> _send() async {
     setState(() {
       _sending = true;
@@ -79,12 +108,9 @@ class _NekoSosViewState extends ConsumerState<NekoSosView> {
       _answer = null;
     });
     final kept = await (widget.settings ?? NekoSettingsStore.current)();
-    final origins = {...?kept?.endpoints, ...nekoSettingsEndpoints};
-    final profiles = ref.read(profilesProvider);
-    final current = ref.read(currentProfileProvider);
-    final ordered = [?current, ...profiles];
-    final token = nekoServiceToken(ordered.map((p) => p.url), origins);
-    if (token == null) {
+    final endpoints = {...?kept?.endpoints, ...nekoSettingsEndpoints};
+    final ours = await _ours(endpoints);
+    if (ours == null) {
       if (!mounted) return;
       setState(() {
         _sending = false;
@@ -92,18 +118,24 @@ class _NekoSosViewState extends ConsumerState<NekoSosView> {
       });
       return;
     }
-    final ours = ordered.firstWhere((p) => p.url.contains('/sub/$token'));
+    final profile = ours.profile;
+    final mirrors = await (widget.mirrors ?? NekoMirrorStore.of)(profile.id);
     final report = nekoSosReport(
       app: globalState.packageInfo.version,
       platform: system.isAndroid ? 'android' : 'desktop',
       network: await (widget.network ?? nekoNetworkType)(),
       vpnRunning: ref.read(isStartProvider),
-      profileUpdated: ours.lastUpdateDate,
+      profileUpdated: profile.lastUpdateDate,
       settingsVersion: kept?.version,
       delays: nekoDelays(ref.read(delayDataSourceProvider)),
     );
+    final origins = nekoSosOrigins(
+      profile.url,
+      mirrors: mirrors,
+      endpoints: endpoints,
+    );
     final send = widget.send ?? _defaultSend;
-    final answer = await send(token, report, origins);
+    final answer = await send(ours.token, report, origins);
     if (!mounted) return;
     setState(() {
       _sending = false;

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _main = 'https://autonekovpn.duckdns.org:9443';
 const _mirror = 'https://sub.nekoweather.xyz:2096';
+const _radar = 'https://radar.example:8443';
 const _token = '0123456789abcdef0123456789abcdef';
 
 class _PostAdapter implements HttpClientAdapter {
@@ -63,6 +64,40 @@ void main() {
     test('none', () {
       expect(nekoServiceToken(const [], origins), isNull);
       expect(nekoServiceToken(['$_main/sub/$_token'], const []), isNull);
+    });
+  });
+
+  group('nekoSosOrigins', () {
+    test('its own address, its mirrors, then the endpoints, once each', () {
+      final origins = nekoSosOrigins(
+        '$_radar/sub/$_token?format=clash',
+        mirrors: ['$_mirror/sub/$_token?format=clash'],
+        endpoints: const [_main, _mirror, _radar],
+      );
+      expect(origins, [_radar, _mirror, _main]);
+    });
+
+    test('a profile on the old address still starts there', () {
+      final origins = nekoSosOrigins(
+        '$_main/sub/$_token',
+        mirrors: ['$_radar/sub/$_token', '$_mirror/sub/$_token'],
+        endpoints: const [_main, _mirror],
+      );
+      expect(origins, [_main, _radar, _mirror]);
+    });
+
+    test('https addresses only', () {
+      final origins = nekoSosOrigins(
+        '$_radar/sub/$_token',
+        mirrors: const [
+          'http://plain.example/sub/x',
+          'https:///sub/x',
+          'not a url',
+          '',
+        ],
+        endpoints: const ['http://plain.example'],
+      );
+      expect(origins, [_radar]);
     });
   });
 
