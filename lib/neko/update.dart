@@ -1,7 +1,8 @@
 import 'package:fl_clash/common/constant.dart';
-import 'package:fl_clash/common/release_asset.dart';
 
 import 'version.dart';
+
+export 'update_assets.dart';
 
 /// A test build (`APP_ENV=pre`, the default): it is offered test releases.
 /// Read from the build, as lib/bootstrap.dart reads it into
@@ -90,19 +91,4 @@ String nekoReleasePageUrl(Map<String, dynamic> release) {
   final url = release['html_url'];
   final ours = url is String && url.startsWith('$nekoReleasesUrl/');
   return ours ? url : nekoReleasesUrl;
-}
-
-/// Our release files (neko-release.yaml), which the in-app update downloads.
-const nekoUpdateChecksumsName = 'SHA256SUMS';
-
-String? nekoUpdateAssetName(String tag, ReleaseOs os, ReleaseArch arch) {
-  if (os != ReleaseOs.android) return null;
-  final abi = switch (arch) {
-    ReleaseArch.arm64 => 'arm64-v8a',
-    ReleaseArch.armv7 => 'armeabi-v7a',
-    ReleaseArch.amd64 => 'x86_64',
-    ReleaseArch.universal => null,
-  };
-  if (abi == null) return null;
-  return 'NekoVPN-${releaseVersionOfTag(tag)}-android-$abi.apk';
 }
