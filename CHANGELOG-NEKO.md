@@ -55,6 +55,7 @@ SOS (`lib/neko/sos_view.dart`): подписка считается нашей �
 - **Сокеты.** Хук сокетов ядра переехал в `init()`; привязка E37 к сетям — там же.
 - **Зависимости.** `connectivity_plus` теперь наша зависимость: апстрим её убрал.
 - **Issue.** `issue-gate.yaml` работает только в chen08209/FlClash, за этим следит `upstream_isolation_test`.
+- **Журнал FlClash.** Шаг «Verify changelog» в `build.yaml` идёт только в chen08209/FlClash. Он сверяет `changelog.json` апстрима с историей git от его тега `v0.8.96`, а у нас нет ни тегов апстрима, ни его журнала. С 23.11 шаг ронял CI на main, и тесты Dart там не шли. За этим тоже следит `upstream_isolation_test`.
 
 Неизменяемые правила сервиса, этап 1 (ТЗ «Неизменяемые правила NekoVPN», 25.11–01.12):
 
@@ -68,7 +69,8 @@ SOS (`lib/neko/sos_view.dart`): подписка считается нашей �
 
 ### Изменённые файлы апстрима
 
-`.github/workflows/issue-gate.yaml` (только в репозитории FlClash),
+`.github/workflows/build.yaml` (проверка журнала FlClash только в его
+репозитории), `.github/workflows/issue-gate.yaml` (только в репозитории FlClash),
 `android/app/src/main/AndroidManifest.xml` (разрешения геолокации теперь
 объявляет апстрим), `core/lib.go` (привязка сокетов в новом хуке),
 `lib/bootstrap.dart` (список сервиса до первого кадра, проверка прокси при

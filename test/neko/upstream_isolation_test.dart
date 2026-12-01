@@ -14,6 +14,10 @@ final _publishes = RegExp(
 
 const _gate = "github.repository == 'chen08209/FlClash'";
 
+/// FlClash's changelog check walks git from upstream's own tags, which this
+/// repository does not carry; our «Что нового» lives in CHANGELOG-NEKO.md.
+const _changelogCheck = 'tool/changelog.dart verify';
+
 String _fileName(File file) => file.uri.pathSegments.last;
 
 List<File> _upstreamWorkflows() {
@@ -103,6 +107,20 @@ void main() {
       for (final job in jobs.keys.cast<String>()) {
         if (!_publishing(jobs[job] as YamlMap)) continue;
         expect(_gated(jobs, job), isTrue, reason: '$name: job $job');
+      }
+    });
+
+    test('$name checks the FlClash changelog only in chen08209/FlClash', () {
+      final jobs = _jobs(file.readAsStringSync());
+      for (final job in jobs.keys.cast<String>()) {
+        final steps = (jobs[job] as YamlMap)['steps'];
+        if (steps is! YamlList) continue;
+        for (final step in steps.whereType<YamlMap>()) {
+          if (!'${step['run'] ?? ''}'.contains(_changelogCheck)) continue;
+          final gated =
+              _gated(jobs, job) || '${step['if'] ?? ''}'.contains(_gate);
+          expect(gated, isTrue, reason: '$name: job $job');
+        }
       }
     });
   }
