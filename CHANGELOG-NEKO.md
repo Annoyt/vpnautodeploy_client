@@ -100,7 +100,9 @@ SOS (`lib/neko/sos_view.dart`): подписка считается нашей �
 zxing-cpp), `README.md`, `test/common/app_update_test.dart`,
 `test/widgets/update_dialog_test.dart` (имена наших файлов),
 `test/common/link_test.dart` (схема `nekovpn`), `test/views/access_test.dart`,
-`test/views/general_config_test.dart` (правило сервиса).
+`test/views/general_config_test.dart` (правило сервиса),
+`test/widgets/uncovered_views_test.dart` (в «О программе» тестовой сборки нет
+канала обновлений).
 
 ## 0.9.2-neko.6 — 2026-11-21
 

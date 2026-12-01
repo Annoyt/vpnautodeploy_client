@@ -296,26 +296,20 @@ void main() {
       lessThan(tester.getRect(find.text(l10n.autoCheckUpdate)).top),
     );
     expect(
-      tester.getRect(find.text(l10n.autoCheckUpdate)).top,
-      lessThan(tester.getRect(find.text(l10n.updateChannel)).top),
-    );
-    expect(
-      tester.getRect(find.text(l10n.updateChannel)).bottom,
+      tester.getRect(find.text(l10n.autoCheckUpdate)).bottom,
       lessThan(tester.getRect(find.widgetWithText(ListHeader, l10n.more)).top),
     );
     expect(find.byGlyph(AppGlyphs.autoCheckUpdate), findsOneWidget);
-    expect(find.byGlyph(AppGlyphs.updateChannel), findsOneWidget);
+    // NekoVPN: a test build, which a test is, follows test releases on either
+    // channel, so About shows no channel to pick (lib/views/about.dart).
+    expect(find.text(l10n.updateChannel), findsNothing);
+    expect(find.byType(ConfigOptionsItem<UpdateChannel>), findsNothing);
     final titleStart = tester.getRect(find.text(l10n.project)).left;
     expect(tester.getRect(find.text(l10n.autoCheckUpdate)).left, titleStart);
-    expect(tester.getRect(find.text(l10n.updateChannel)).left, titleStart);
     final linkRowHeight = tester
         .getSize(find.widgetWithText(ListItem, l10n.project))
         .height;
     expect(tester.getSize(find.byType(ConfigToggleItem)).height, linkRowHeight);
-    expect(
-      tester.getSize(find.byType(ConfigOptionsItem<UpdateChannel>)).height,
-      linkRowHeight,
-    );
 
     expect(container.read(appSettingProvider).autoCheckUpdate, isTrue);
     await tester.tap(
@@ -326,17 +320,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(container.read(appSettingProvider).autoCheckUpdate, isFalse);
-
-    expect(
-      container.read(appSettingProvider).updateChannel,
-      UpdateChannel.stable,
-    );
-    await tester.tap(find.text(l10n.updateChannel));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.updateChannelPre));
-    await tester.pumpAndSettle();
-    expect(container.read(appSettingProvider).updateChannel, UpdateChannel.pre);
-    expect(find.text(l10n.updateChannelPre), findsOneWidget);
     expect(tester.takeException(), null);
   });
 
