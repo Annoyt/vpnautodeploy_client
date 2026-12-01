@@ -178,7 +178,7 @@ void main() {
 
   test('ts is unix seconds down to the 10 minutes', () {
     expect(nekoNetstatTs(DateTime.utc(2026, 11, 20, 12, 34, 56)), 1795177800);
-    final at = DateTime.fromMillisecondsSinceEpoch;
+    const at = DateTime.fromMillisecondsSinceEpoch;
     expect(nekoNetstatTs(at(_ts * 1000)), _ts);
     expect(nekoNetstatTs(at(_ts * 1000 + 599999)), _ts);
     expect(nekoNetstatTs(at(_ts * 1000 + 600000)), _ts + 600);
@@ -623,7 +623,7 @@ void main() {
     });
 
     test('a full batch stays well under 64 KB', () {
-      final widest = NekoNetstatEvent(
+      const widest = NekoNetstatEvent(
         ts: (1 << 32) - 1,
         kind: NekoNetstatKind.drop,
         net: 'other',
@@ -633,7 +633,7 @@ void main() {
         level: 4,
         ru: false,
         ours: false,
-        cell: const NekoNetstatCell(
+        cell: NekoNetstatCell(
           tac: 0xFFFFFF,
           cid: 0xFFFFFFFFF,
           pci: 1007,

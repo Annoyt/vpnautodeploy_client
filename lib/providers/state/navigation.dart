@@ -10,10 +10,16 @@ NavigationItemsState navigationItemsState(Ref ref) {
     currentGroupsStateProvider.select((state) => state.value.isNotEmpty),
   );
   final isInit = ref.watch(initProvider);
+  final capturing =
+      rsFeature &&
+      ref.watch(
+        patchClashConfigProvider.select((state) => state.mitm.capturesHttp),
+      );
   final items =
       navigationPort?.getItems(
         openLogs: openLogs,
         hasProxies: !isInit ? hasProfiles : hasProxies,
+        capturing: capturing,
       ) ??
       const <NavigationItem>[];
   return NavigationItemsState(

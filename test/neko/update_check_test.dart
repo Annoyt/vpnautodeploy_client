@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:fl_clash/common/request.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -61,17 +62,27 @@ Map<String, dynamic> _release(String tag, {bool prerelease = true}) {
   return {'tag_name': tag, 'prerelease': prerelease, 'draft': false};
 }
 
-Future<(Map<String, dynamic>?, _ReleasesAdapter)> _check(Object body) async {
+/// A test build, the default, on [channel].
+Future<(Map<String, dynamic>?, _ReleasesAdapter)> _check(
+  Object body, {
+  UpdateChannel channel = UpdateChannel.stable,
+  bool testBuild = true,
+}) async {
   final adapter = _ReleasesAdapter(body);
   final original = request.dio.httpClientAdapter;
   request.dio.httpClientAdapter = adapter;
   try {
-    return (await request.checkForUpdate(), adapter);
+    return (
+      await request.checkForUpdate(channel, testBuild: testBuild),
+      adapter,
+    );
   } finally {
     request.dio.httpClientAdapter = original;
   }
 }
 
+/// A stable build on the prerelease channel, which asks as a test build
+/// does, or, without [includePrerelease], on the stable one.
 Future<Map<String, dynamic>?> _checkWith(
   HttpClientAdapter adapter, {
   bool includePrerelease = true,
@@ -80,7 +91,8 @@ Future<Map<String, dynamic>?> _checkWith(
   request.dio.httpClientAdapter = adapter;
   try {
     final found = await request.checkForUpdate(
-      includePrerelease: includePrerelease,
+      includePrerelease ? UpdateChannel.pre : UpdateChannel.stable,
+      testBuild: false,
     );
     return found;
   } finally {
@@ -122,6 +134,29 @@ void main() {
     expect(data, isNull);
     // GitHub did answer: only a failed request goes to the feed.
     expect(adapter.requested, hasLength(1));
+  });
+
+  group('the channel picked in About', () {
+    test('a test build follows test releases on either channel', () async {
+      for (final channel in UpdateChannel.values) {
+        final (data, _) = await _check([
+          _release('v0.8.99-neko.2'),
+        ], channel: channel);
+        expect(data?['tag_name'], 'v0.8.99-neko.2', reason: channel.name);
+      }
+    });
+
+    test('a stable build takes test releases only on that channel', () async {
+      final releases = [_release('v0.8.99-neko.2')];
+      final (stable, _) = await _check(releases, testBuild: false);
+      expect(stable, isNull);
+      final (pre, _) = await _check(
+        releases,
+        channel: UpdateChannel.pre,
+        testBuild: false,
+      );
+      expect(pre?['tag_name'], 'v0.8.99-neko.2');
+    });
   });
 
   group('once the API quota is spent', () {
