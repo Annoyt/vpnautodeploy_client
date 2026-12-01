@@ -19,6 +19,7 @@ const _upstreamBuildSteps = [
   'Setup Xcode',
   'Setup NDK',
   'Get Flutter Dependency',
+  'Disable Impeller on Intel macOS',
   'Fetch CA certificates',
   'Setup',
   'Upload',
@@ -125,7 +126,6 @@ Future<List<String>> _buildArguments(
 }
 
 String _apkName(String version) => releaseAssetName(
-  line: ReleaseLine.dev,
   version: version,
   os: ReleaseOs.android,
   arch: ReleaseArch.arm64,
@@ -184,6 +184,7 @@ void main() {
 
     test("upstream's nightly name is no version after our -neko.N", () {
       final nightly = nightlyReleaseVersion(
+        ReleaseLine.dev,
         '0.9.4-neko.1',
         DateTime.utc(2026, 12, 1),
         '1280647e',
@@ -201,7 +202,7 @@ void main() {
         matches(RegExp(r'^v0\.9\.4-neko\.1\.nightly\.20261201\.[0-9a-f]{7}$')),
       );
       final name = _apkName(releaseVersionOfTag(args[4]));
-      expect(name, startsWith('FlClash-dev-0.9.4-neko.1.nightly.20261201.'));
+      expect(name, startsWith('FlClash-0.9.4-neko.1.nightly.20261201.'));
     });
 
     test('a tag run is left to package.dart, named after its tag', () async {
