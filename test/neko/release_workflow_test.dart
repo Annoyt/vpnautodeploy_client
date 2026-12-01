@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:fl_clash/common/release_asset.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yaml/yaml.dart';
 
@@ -67,6 +68,70 @@ Future<ProcessResult> _upstreamBase(String version, String? tag) async {
   );
 }
 
+/// Runs neko-release.yaml's Build step in a repository with one commit of
+/// [version], made on 1 December 2026, with a `dart` that only writes down
+/// its arguments. Returns them.
+Future<List<String>> _buildArguments(
+  String script, {
+  required String refType,
+  String version = '0.9.4-neko.1+2026112102',
+}) async {
+  final root = await Directory.systemTemp.createTemp('neko_build');
+  addTearDown(() => root.delete(recursive: true));
+  File(
+    '${root.path}/pubspec.yaml',
+  ).writeAsStringSync('name: fl_clash\nversion: $version\n');
+  final bin = Directory('${root.path}/.bin')..createSync();
+  final dart = File('${bin.path}/dart');
+  dart.writeAsStringSync(
+    '#!/usr/bin/env bash\nprintf "%s\\n" "\$@" > "\$NEKO_ARGS"\n',
+  );
+  await Process.run('chmod', ['+x', dart.path]);
+  final env = {
+    'PATH': '${bin.path}:${Platform.environment['PATH']}',
+    'GIT_AUTHOR_NAME': 'test',
+    'GIT_AUTHOR_EMAIL': 'test@example.invalid',
+    'GIT_COMMITTER_NAME': 'test',
+    'GIT_COMMITTER_EMAIL': 'test@example.invalid',
+    'GIT_AUTHOR_DATE': '2026-12-01T19:05:49Z',
+    'GIT_COMMITTER_DATE': '2026-12-01T19:05:49Z',
+  };
+  for (final args in [
+    ['init', '-q'],
+    ['add', 'pubspec.yaml'],
+    ['commit', '-q', '-m', 'version'],
+  ]) {
+    final git = await Process.run(
+      'git',
+      args,
+      workingDirectory: root.path,
+      environment: env,
+    );
+    expect(git.exitCode, 0, reason: '${git.stderr}');
+  }
+  final recorded = File('${root.path}/args');
+  final run = await Process.run(
+    'bash',
+    ['-e', '-c', script],
+    workingDirectory: root.path,
+    environment: {
+      ...env,
+      'GITHUB_REF_TYPE': refType,
+      'NEKO_ARGS': recorded.path,
+    },
+  );
+  expect(run.exitCode, 0, reason: '${run.stderr}');
+  return recorded.readAsLinesSync();
+}
+
+String _apkName(String version) => releaseAssetName(
+  line: ReleaseLine.dev,
+  version: version,
+  os: ReleaseOs.android,
+  arch: ReleaseArch.arm64,
+  extension: 'apk',
+);
+
 void main() {
   final upstream = _workflow('build.yaml');
   final ours = _workflow('neko-release.yaml');
@@ -112,6 +177,37 @@ void main() {
     final check = ourNames.indexOf('Based on the latest upstream release');
     expect(check, isNonNegative);
     expect(check, lessThan(ourNames.indexOf('Setup signing')));
+  });
+
+  group('a run by hand off a tag', () {
+    final build = _step(ourSteps, 'Build')['run'] as String;
+
+    test("upstream's nightly name is no version after our -neko.N", () {
+      final nightly = nightlyReleaseVersion(
+        '0.9.4-neko.1',
+        DateTime.utc(2026, 12, 1),
+        '1280647e',
+      );
+      expect(() => _apkName(nightly), throwsArgumentError);
+    });
+
+    test('is named so that its APKs get a name', () async {
+      final args = await _buildArguments(build, refType: 'branch');
+      expect(args.take(3), ['tool/package.dart', 'android', '-v']);
+      expect(args, hasLength(5));
+      expect(args[3], '--tag');
+      expect(
+        args[4],
+        matches(RegExp(r'^v0\.9\.4-neko\.1\.nightly\.20261201\.[0-9a-f]{7}$')),
+      );
+      final name = _apkName(releaseVersionOfTag(args[4]));
+      expect(name, startsWith('FlClash-dev-0.9.4-neko.1.nightly.20261201.'));
+    });
+
+    test('a tag run is left to package.dart, named after its tag', () async {
+      final args = await _buildArguments(build, refType: 'tag');
+      expect(args, ['tool/package.dart', 'android', '-v']);
+    });
   });
 
   group('upstream_base.sh', () {

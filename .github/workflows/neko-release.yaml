@@ -151,10 +151,21 @@ jobs:
           curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
           echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
 
+      # A run by hand off a tag is no release, and upstream names it
+      # <version>-nightly.<day>.<commit>. After our -neko.N that is a second
+      # hyphen, which release_asset.dart refuses as a version, so every such
+      # run failed here. Dots keep the nightly within one pre-release part.
       - name: Build
         env:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
-        run: dart tool/package.dart android -v
+        run: |
+          tag=
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            base="$(sed -n 's/^version: *//p' pubspec.yaml | cut -d+ -f1)"
+            day="$(TZ=UTC git show -s --format=%cd --date=format-local:%Y%m%d HEAD)"
+            tag="v$base.nightly.$day.$(git rev-parse --short=7 HEAD)"
+          fi
+          dart tool/package.dart android -v ${tag:+--tag "$tag"}
 
       - name: Collect and check the APKs
         run: |
