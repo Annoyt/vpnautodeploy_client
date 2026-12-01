@@ -1,170 +1,208 @@
 import 'dart:io';
 
+import 'package:fl_clash/common/mitm_network.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/neko/bypass.dart';
+import 'package:fl_clash/neko/remote_settings.dart';
+import 'package:fl_clash/providers/config.dart';
+import 'package:fl_clash/providers/mitm.dart';
+import 'package:fl_clash/providers/state.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/app_paths.dart';
 
-/// Upstream's default: reject mode, switched off, nothing selected.
-const _fresh = AccessControlProps();
+const _max = 'ru.oneme.app';
+const _vk = 'com.vkontakte.android';
+const _telegram = 'org.telegram.messenger';
 
-NekoBypassResult _merge(
-  AccessControlProps access,
-  List<String> list, [
-  NekoBypassState state = const NekoBypassState(),
-]) {
-  return nekoMergeBypass(access, list, state);
+NekoSettings _settings(List<String> bypassApps) {
+  return NekoSettings(
+    version: 1,
+    endpoints: const ['https://settings.test'],
+    bypassApps: bypassApps,
+  );
 }
 
 void main() {
-  group('applying the list', () {
-    test('a fresh install excludes the list and switches it on once', () {
-      final first = _merge(_fresh, ['ru.rostel', 'com.vkontakte.android']);
-      expect(first.access.enable, isTrue);
-      expect(first.access.rejectList, ['com.vkontakte.android', 'ru.rostel']);
-      expect(first.state.added, {'ru.rostel', 'com.vkontakte.android'});
-      expect(first.state.listed, {'ru.rostel', 'com.vkontakte.android'});
-      expect(first.state.switchedOn, isTrue);
-      final again = _merge(first.access, [
-        'ru.rostel',
-        'com.vkontakte.android',
-      ], first.state);
-      expect(again.access, first.access);
+  group('the service list over the user choice', () {
+    test('an empty list changes nothing', () {
+      const access = AccessControlProps(enable: true, rejectList: [_telegram]);
+      expect(nekoPinnedAccess(access, const []), same(access));
     });
 
-    test('the user exclusions stay and never count as the list', () {
+    test('excluding the selected adds the list after the user picks', () {
       const access = AccessControlProps(
         enable: true,
-        rejectList: ['org.telegram.messenger', 'ru.rostel'],
+        rejectList: [_telegram, _vk],
       );
-      final merged = _merge(access, ['ru.rostel', 'ru.oneme.app']);
-      expect(merged.access.rejectList, [
-        'org.telegram.messenger',
-        'ru.rostel',
-        'ru.oneme.app',
-      ]);
-      expect(merged.state.added, {'ru.oneme.app'});
-      // The list drops both later: only what NekoVPN added leaves.
-      final later = _merge(merged.access, [], merged.state);
-      expect(later.access.rejectList, ['org.telegram.messenger', 'ru.rostel']);
-      expect(later.state.added, isEmpty);
-      expect(later.state.listed, isEmpty);
+      final pinned = nekoPinnedAccess(access, const [_vk, _max]);
+      expect(pinned.enable, isTrue);
+      expect(pinned.mode, AccessControlMode.rejectSelected);
+      expect(pinned.rejectList, [_telegram, _vk, _max]);
     });
 
-    test('an app taken back into the VPN is not excluded again', () {
-      final first = _merge(_fresh, ['ru.rostel', 'ru.oneme.app']);
-      final onlyMax = first.access.copyWith(rejectList: ['ru.oneme.app']);
-      final saved = nekoBypassSaved(
-        first.state,
-        access: onlyMax,
-        visible: {'ru.rostel', 'ru.oneme.app'},
-      );
-      expect(saved.kept, {'ru.rostel'});
-      expect(saved.added, {'ru.oneme.app'});
-      final next = _merge(onlyMax, ['ru.rostel', 'ru.oneme.app'], saved);
-      expect(next.access.rejectList, ['ru.oneme.app']);
-      expect(next.state.added, {'ru.oneme.app'});
-    });
-
-    test('an app the screen dropped as not installed comes back', () {
-      final first = _merge(_fresh, ['ru.rostel', 'com.vkontakte.android']);
-      // The screen saves only what it shows, and VK is not installed.
-      final pruned = first.access.copyWith(rejectList: ['ru.rostel']);
-      final saved = nekoBypassSaved(
-        first.state,
-        access: pruned,
-        visible: {'ru.rostel', 'org.telegram.messenger'},
-      );
-      expect(saved.kept, isEmpty);
-      final next = _merge(pruned, [
-        'ru.rostel',
-        'com.vkontakte.android',
-      ], saved);
-      expect(next.access.rejectList, ['ru.rostel', 'com.vkontakte.android']);
-    });
-
-    test('access control switched off by the user stays off', () {
-      final first = _merge(_fresh, ['ru.rostel']);
-      final off = first.access.copyWith(enable: false);
-      final next = _merge(off, ['ru.rostel', 'ru.oneme.app'], first.state);
-      expect(next.access.enable, isFalse);
-      expect(next.access.rejectList, ['ru.rostel', 'ru.oneme.app']);
-    });
-
-    test('nothing to exclude switches nothing on', () {
-      final empty = _merge(_fresh, []);
-      expect(empty.access, _fresh);
-      expect(empty.state.switchedOn, isFalse);
-      final allKept = _merge(_fresh, [
-        'ru.rostel',
-      ], const NekoBypassState(kept: {'ru.rostel'}));
-      expect(allKept.access, _fresh);
-      expect(allKept.state.switchedOn, isFalse);
-    });
-
-    test('accept mode is the user choice and is left alone', () {
-      const accept = AccessControlProps(
+    test('only the selected through the VPN: the list cannot be one', () {
+      const access = AccessControlProps(
         enable: true,
         mode: AccessControlMode.acceptSelected,
-        acceptList: ['ru.rostel'],
+        acceptList: [_max, _telegram],
+        rejectList: [_vk],
       );
-      final merged = _merge(accept, ['ru.rostel']);
-      expect(merged.access, accept);
-      expect(merged.state.added, isEmpty);
-      const kept = NekoBypassState(kept: {'ru.rostel'});
-      expect(
-        nekoBypassSaved(kept, access: accept, visible: {'ru.rostel'}).kept,
-        {'ru.rostel'},
+      final pinned = nekoPinnedAccess(access, const [_max]);
+      expect(pinned.mode, AccessControlMode.acceptSelected);
+      expect(pinned.acceptList, [_telegram]);
+      expect(pinned.rejectList, [_vk]);
+    });
+
+    test('access control off excludes the list and nothing else', () {
+      const access = AccessControlProps(
+        mode: AccessControlMode.acceptSelected,
+        acceptList: [_telegram],
+        rejectList: [_vk],
       );
+      final pinned = nekoPinnedAccess(access, const [_max]);
+      expect(pinned.enable, isTrue);
+      expect(pinned.mode, AccessControlMode.rejectSelected);
+      expect(pinned.acceptList, isEmpty);
+      expect(pinned.rejectList, [_max]);
     });
   });
 
-  group('what the user saves', () {
-    test(
-      'a listed app the user had excluded and unchecks stays in the VPN',
-      () {
-        const access = AccessControlProps(
-          enable: true,
-          rejectList: ['ru.rostel'],
-        );
-        final merged = _merge(access, ['ru.rostel']);
-        expect(merged.state.added, isEmpty);
-        final unchecked = access.copyWith(rejectList: []);
-        final saved = nekoBypassSaved(
-          merged.state,
-          access: unchecked,
-          visible: {'ru.rostel'},
-        );
-        expect(saved.kept, {'ru.rostel'});
-        expect(
-          _merge(unchecked, ['ru.rostel'], saved).access.rejectList,
-          isEmpty,
-        );
-      },
-    );
+  group('the options the VPN service starts with', () {
+    late ProviderContainer container;
 
-    test('an app checked again belongs to the list again', () {
-      const state = NekoBypassState(listed: {'ru.rostel'}, kept: {'ru.rostel'});
-      final saved = nekoBypassSaved(
-        state,
-        access: const AccessControlProps(rejectList: ['ru.rostel']),
-        visible: {'ru.rostel'},
+    setUp(() {
+      container = ProviderContainer(
+        overrides: [
+          mitmModuleNetworkProvider.overrideWith(
+            (ref) async => const MitmNetwork(),
+          ),
+        ],
       );
-      expect(saved.kept, isEmpty);
-      expect(saved.listed, {'ru.rostel'});
+      addTearDown(container.dispose);
     });
 
-    test('apps the list does not name are not remembered', () {
-      const state = NekoBypassState(listed: {'ru.rostel'});
-      final saved = nekoBypassSaved(
-        state,
-        access: const AccessControlProps(rejectList: ['ru.rostel']),
-        visible: {'ru.rostel', 'org.telegram.messenger'},
+    Future<AccessControlProps> started() async {
+      final options = await container.read(vpnOptionsProvider.future);
+      return options.effective.accessControlProps;
+    }
+
+    void choose(AccessControlProps access) {
+      container
+          .read(vpnSettingProvider.notifier)
+          .update((state) => state.copyWith(accessControlProps: access));
+    }
+
+    test('no list leaves the user choice as it was', () async {
+      choose(const AccessControlProps(enable: true, rejectList: [_telegram]));
+      expect((await started()).rejectList, [_telegram]);
+    });
+
+    test('no screen setting takes a listed app through the VPN', () async {
+      container.read(nekoServiceBypassProvider.notifier).set(const [_max]);
+
+      choose(const AccessControlProps());
+      expect((await started()).rejectList, [_max]);
+
+      choose(const AccessControlProps(enable: true, rejectList: [_telegram]));
+      expect((await started()).rejectList, [_telegram, _max]);
+
+      choose(
+        const AccessControlProps(
+          enable: true,
+          mode: AccessControlMode.acceptSelected,
+          acceptList: [_max, _telegram],
+        ),
       );
-      expect(saved.kept, isEmpty);
-      expect(saved.added, isEmpty);
+      expect((await started()).acceptList, [_telegram]);
+    });
+
+    test('a newer list reaches the next start', () async {
+      choose(const AccessControlProps(enable: true));
+      final bypass = container.read(nekoServiceBypassProvider.notifier);
+      bypass.set(const [_max]);
+      expect((await started()).rejectList, [_max]);
+      bypass.set(const [_max, _vk]);
+      expect((await started()).rejectList, [_max, _vk]);
+    });
+
+    test('the same list again is no change', () {
+      final bypass = container.read(nekoServiceBypassProvider.notifier);
+      var changes = 0;
+      container.listen(nekoServiceBypassProvider, (_, _) => changes++);
+      bypass.set(const [_max]);
+      bypass.set([_max]);
+      expect(changes, 1);
+      expect(container.read(nekoServiceBypassProvider), [_max]);
+    });
+  });
+
+  group('the list before the first frame', () {
+    test('Android reads the kept settings', () async {
+      final list = await nekoServiceBypassApps(
+        android: true,
+        settings: () async => _settings(const [_max, _vk]),
+      );
+      expect(list, [_max, _vk]);
+    });
+
+    test('no kept settings, or none readable, is no list', () async {
+      expect(
+        await nekoServiceBypassApps(android: true, settings: () async => null),
+        isEmpty,
+      );
+      expect(
+        await nekoServiceBypassApps(
+          android: true,
+          settings: () async => throw const FileSystemException('gone'),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('other systems have no VPN service to read it', () async {
+      var reads = 0;
+      final list = await nekoServiceBypassApps(
+        android: false,
+        settings: () async {
+          reads++;
+          return _settings(const [_max]);
+        },
+      );
+      expect(list, isEmpty);
+      expect(reads, 0);
+    });
+  });
+
+  group('what NekoVPN once added to the user exclusions', () {
+    test('an app the service dropped leaves them', () {
+      const access = AccessControlProps(
+        enable: true,
+        rejectList: [_telegram, _vk, _max],
+      );
+      final tidied = nekoTidyBypass(access, const [_max], {_vk, _max});
+      expect(tidied.access.rejectList, [_telegram, _max]);
+      expect(tidied.added, {_max});
+    });
+
+    test('the user own exclusions stay', () {
+      const access = AccessControlProps(enable: true, rejectList: [_vk]);
+      final tidied = nekoTidyBypass(access, const [], const {});
+      expect(tidied.access, same(access));
+      expect(tidied.added, isEmpty);
+    });
+
+    test('in either mode and with access control off', () {
+      const access = AccessControlProps(
+        mode: AccessControlMode.acceptSelected,
+        acceptList: [_telegram],
+        rejectList: [_vk],
+      );
+      final tidied = nekoTidyBypass(access, const [], {_vk});
+      expect(tidied.access.rejectList, isEmpty);
+      expect(tidied.access.acceptList, [_telegram]);
     });
   });
 
@@ -180,53 +218,40 @@ void main() {
 
     File file() => File('${home.path}/$nekoBypassFile');
 
-    test('nothing saved is nothing remembered', () async {
-      final state = await nekoReadBypassState();
-      expect(state.listed, isEmpty);
-      expect(state.added, isEmpty);
-      expect(state.kept, isEmpty);
-      expect(state.switchedOn, isFalse);
+    test('nothing saved is nothing added', () async {
+      expect(await nekoReadBypassAdded(), isEmpty);
     });
 
-    test('what is written is read back', () async {
-      await nekoWriteBypassState(
-        const NekoBypassState(
-          listed: {'b.b', 'a.a'},
-          added: {'a.a'},
-          kept: {'b.b'},
-          switchedOn: true,
-        ),
-      );
-      final state = await nekoReadBypassState();
-      expect(state.listed, {'a.a', 'b.b'});
-      expect(state.added, {'a.a'});
-      expect(state.kept, {'b.b'});
-      expect(state.switchedOn, isTrue);
-      expect(
-        file().readAsStringSync(),
+    test('of the neko.6 file only what it added is read', () async {
+      file().writeAsStringSync(
         '{"listed":["a.a","b.b"],"added":["a.a"],"kept":["b.b"],'
         '"switched_on":true}',
       );
-      expect(File('${file().path}.tmp').existsSync(), isFalse);
+      expect(await nekoReadBypassAdded(), {'a.a'});
     });
 
-    test('junk is nothing remembered', () async {
-      for (final text in [
-        '{not json',
-        '[]',
-        '{"added":"a.a","switched_on":"yes"}',
-      ]) {
+    test('what is written is read back', () async {
+      await nekoWriteBypassAdded({'b.b', 'a.a'});
+      expect(file().readAsStringSync(), '{"added":["a.a","b.b"]}');
+      expect(File('${file().path}.tmp').existsSync(), isFalse);
+      expect(await nekoReadBypassAdded(), {'a.a', 'b.b'});
+    });
+
+    test('junk is nothing added', () async {
+      for (final text in ['{not json', '[]', '{"added":"a.a"}']) {
         file().writeAsStringSync(text);
-        final state = await nekoReadBypassState();
-        expect(state.added, isEmpty, reason: text);
-        expect(state.switchedOn, isFalse, reason: text);
+        expect(await nekoReadBypassAdded(), isEmpty, reason: text);
       }
     });
 
-    test('the access control is written only when it changes', () async {
-      var access = _fresh;
+    test('the exclusions are written only when they change', () async {
+      await nekoWriteBypassAdded({_vk});
+      var access = const AccessControlProps(
+        enable: true,
+        rejectList: [_telegram, _vk],
+      );
       var writes = 0;
-      Future<bool> apply(List<String> list) => nekoApplyBypass(
+      Future<bool> tidy(List<String> list) => nekoApplyBypassTidy(
         list: list,
         read: () => access,
         write: (value) {
@@ -234,45 +259,30 @@ void main() {
           writes++;
         },
       );
-      expect(await apply(['ru.rostel']), isTrue);
-      expect(access.rejectList, ['ru.rostel']);
-      expect(access.enable, isTrue);
-      expect(await apply(['ru.rostel']), isFalse);
+      expect(await tidy(const [_vk]), isFalse);
+      expect(await nekoReadBypassAdded(), {_vk});
+      expect(await tidy(const [_max]), isTrue);
+      expect(access.rejectList, [_telegram]);
+      expect(await nekoReadBypassAdded(), isEmpty);
+      expect(await tidy(const [_max]), isFalse);
       expect(writes, 1);
-      expect((await nekoReadBypassState()).added, {'ru.rostel'});
     });
 
-    test('a save the state file refuses is only logged', () async {
-      await nekoRecordBypassSave(
-        access: _fresh,
-        visible: {'ru.rostel'},
-        save: (_) async => throw const FileSystemException('read-only'),
-      );
-      await nekoRecordBypassSave(
-        access: _fresh,
-        visible: {'ru.rostel'},
-        load: () async => throw const FileSystemException('gone'),
-      );
-    });
-
-    test('a save on the screen is remembered for the next start', () async {
-      var access = _fresh;
-      await nekoApplyBypass(
-        list: ['ru.rostel'],
-        read: () => access,
-        write: (value) {
-          access = value;
-        },
-      );
-      final unchecked = access.copyWith(rejectList: []);
-      await nekoRecordBypassSave(access: unchecked, visible: {'ru.rostel'});
-      expect((await nekoReadBypassState()).kept, {'ru.rostel'});
-      final changed = await nekoApplyBypass(
-        list: ['ru.rostel'],
-        read: () => unchecked,
-        write: (_) {},
-      );
-      expect(changed, isFalse);
-    });
+    test(
+      'an app taken back into the VPN on neko.6 is excluded again',
+      () async {
+        file().writeAsStringSync(
+          '{"listed":["$_max"],"added":[],"kept":["$_max"],"switched_on":true}',
+        );
+        const access = AccessControlProps(enable: true);
+        var written = access;
+        await nekoApplyBypassTidy(
+          list: const [_max],
+          read: () => access,
+          write: (value) => written = value,
+        );
+        expect(nekoPinnedAccess(written, const [_max]).rejectList, [_max]);
+      },
+    );
   });
 }

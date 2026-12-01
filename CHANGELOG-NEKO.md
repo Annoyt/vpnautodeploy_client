@@ -13,6 +13,15 @@
 
 На основе апстрима FlClash v0.9.4 (было v0.9.2).
 
+- **Приложения из списка сервиса — всегда без VPN.** MAX, Яндекс Браузер,
+  VK, Госуслуги, банки и другие приложения из списка сервиса не идут через
+  VPN ни при каких настройках: галочку с них не снять, смена режима и
+  восстановление бэкапа их не возвращают. Так они не видят наших серверов.
+  На экране «Приложения без VPN» они отмечены замком и подписью «Задано
+  сервисом», а внизу экрана написано, сколько их на телефоне.
+- **Защита канала проверяется при каждом запуске.** Пароль локального
+  прокси нельзя выключить. Если его убрал восстановленный бэкап, NekoVPN
+  поставит новый при следующем запуске.
 - **Обновление в самом приложении.** Новая версия NekoVPN скачивается и
   ставится прямо из приложения, без браузера. Перед установкой приложение
   сверяет файл с контрольной суммой выпуска. В первый раз Android спросит,
@@ -39,19 +48,34 @@
 - **Зависимости.** `connectivity_plus` теперь наша зависимость: апстрим её убрал.
 - **Issue.** `issue-gate.yaml` работает только в chen08209/FlClash, за этим следит `upstream_isolation_test`.
 
+Неизменяемые правила сервиса, этап 1 (ТЗ «Неизменяемые правила NekoVPN», 25.11–01.12):
+
+- **Список сервиса — правило** (`lib/neko/bypass.dart`):
+  - `nekoServiceBypassProvider` держит `bypass_apps` сохранённых подписанных настроек. `bootstrap.dart` читает его до первого кадра, новый документ заменяет его в `checkNekoSettings`;
+  - `vpnOptionsProvider` накладывает список на выбор человека (`nekoPinnedAccess`): в режиме «без VPN» добавляет, в «только выбранные» убирает, при выключенном доступе исключает только список. Так он доходит до любого старта, с плитки и из «Постоянного VPN» тоже;
+  - `kept` и запись снятых галочек убраны. Из `neko_bypass.json` читается только `added` neko.6: из исключений человека уходит то, что сервис убрал из списка.
+- **Экран** (`lib/neko/bypass_view.dart`): строки списка с замком, снять или отметить их нельзя, «Выбрать все» их не трогает. Строка статуса считает установленные приложения сервиса, «Выбрано» — только выбор человека.
+- **Локальный прокси** (`secure_proxy.dart`): логин на mixed-порту проверяется при каждом запуске, `neko_secure_proxy.json` больше не пишется. На Android включённый переключатель «Аутентификация» заперт. Пустые аккаунт и секрет контроллера форма и раньше не принимала, теперь это держит тест.
+- **Этап 2:** семейства по префиксам, перестройка туннеля при установке приложения и при новом списке, разовое предупреждение. Пока новый список при работающем VPN, как и раньше, предлагает перезапуск.
+
 ### Изменённые файлы апстрима
 
 `.github/workflows/issue-gate.yaml` (только в репозитории FlClash),
 `android/app/src/main/AndroidManifest.xml` (разрешения геолокации теперь
 объявляет апстрим), `core/lib.go` (привязка сокетов в новом хуке),
-`lib/common/app_update.dart` (имена наших файлов обновления),
-`lib/providers/actions/common.dart` (страница нашего выпуска),
-`lib/views/access.dart` (учёт возвращённых в VPN приложений),
-`lib/views/dashboard/dashboard.dart`, `lib/views/tools.dart` (наш вид на
-новых виджетах), `pubspec.yaml`, `pubspec.lock` (`connectivity_plus`,
-`cryptography`, `mobile_scanner` с zxing-cpp), `README.md`,
-`test/common/app_update_test.dart`, `test/widgets/update_dialog_test.dart`
-(имена наших файлов), `test/common/link_test.dart` (схема `nekovpn`).
+`lib/bootstrap.dart` (список сервиса до первого кадра, проверка прокси при
+каждом запуске), `lib/common/app_update.dart` (имена наших файлов
+обновления), `lib/providers/actions/common.dart` (страница нашего выпуска,
+список сервиса), `lib/providers/state.dart`, `lib/providers/state/system.dart`
+(список сервиса в `vpnOptionsProvider`), `lib/views/access.dart` (замок на
+приложениях сервиса), `lib/views/config/general.dart` (запертый пароль
+прокси на Android), `lib/views/dashboard/dashboard.dart`,
+`lib/views/tools.dart` (наш вид на новых виджетах), `pubspec.yaml`,
+`pubspec.lock` (`connectivity_plus`, `cryptography`, `mobile_scanner` с
+zxing-cpp), `README.md`, `test/common/app_update_test.dart`,
+`test/widgets/update_dialog_test.dart` (имена наших файлов),
+`test/common/link_test.dart` (схема `nekovpn`), `test/views/access_test.dart`,
+`test/views/general_config_test.dart` (правило сервиса).
 
 ## 0.9.2-neko.6 — 2026-11-21
 

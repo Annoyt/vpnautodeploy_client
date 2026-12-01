@@ -1,6 +1,9 @@
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/neko/brand.dart';
+import 'package:fl_clash/neko/bypass.dart';
+import 'package:fl_clash/neko/bypass_view.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
@@ -495,6 +498,111 @@ void main() {
       final state = container.read(accessControlStateProvider);
       expect(state.acceptList, ['com.example.chat']);
       expect(state.rejectList, isEmpty);
+
+      await teardownView(tester);
+    });
+  });
+
+  group('the service list', () {
+    void pin(List<String> list) {
+      container.read(nekoServiceBypassProvider.notifier).set(list);
+    }
+
+    PackageListItem row(WidgetTester tester, String label) {
+      return tester.widget<PackageListItem>(
+        find.ancestor(
+          of: find.text(label),
+          matching: find.byType(PackageListItem),
+        ),
+      );
+    }
+
+    List<String> picked() =>
+        container.read(accessControlStateProvider).currentList;
+
+    testWidgets('a listed app is locked out of the VPN in either mode', (
+      tester,
+    ) async {
+      seedAccessControl(const AccessControlProps(enable: true));
+      pin(const ['com.example.chat']);
+      await pumpAccessView(tester);
+
+      expect(row(tester, 'Chat').locked, isTrue);
+      expect(row(tester, 'Chat').value, isTrue);
+      expect(row(tester, 'Browser').locked, isFalse);
+      expect(find.textContaining(nekoSetByService), findsOneWidget);
+      await tester.tap(find.text('Chat'));
+      await tester.pump();
+      expect(picked(), isEmpty);
+
+      container
+          .read(accessControlStateProvider.notifier)
+          .update(
+            (state) => state.copyWith(mode: AccessControlMode.acceptSelected),
+          );
+      await tester.pump();
+      expect(row(tester, 'Chat').value, isFalse);
+      await tester.tap(find.text('Chat'));
+      await tester.pump();
+      expect(picked(), isEmpty);
+
+      await teardownView(tester);
+    });
+
+    testWidgets('select all leaves the listed apps as they are', (
+      tester,
+    ) async {
+      seedAccessControl(
+        const AccessControlProps(
+          enable: true,
+          rejectList: ['com.example.chat'],
+        ),
+      );
+      pin(const ['com.example.chat']);
+      await pumpAccessView(tester);
+
+      await tester.tap(find.byTooltip('Select all'));
+      await tester.pumpAndSettle();
+      expect(picked(), ['com.example.chat', 'com.example.browser']);
+
+      await openBarMenu(tester);
+      await tester.tap(find.text('Deselect all'));
+      await tester.pumpAndSettle();
+      expect(picked(), ['com.example.chat']);
+
+      await teardownView(tester);
+    });
+
+    testWidgets('the bar counts the installed service apps apart from the '
+        'picks, with access control off too', (tester) async {
+      seedAccessControl(
+        const AccessControlProps(
+          enable: true,
+          rejectList: ['com.example.browser', 'com.example.chat'],
+        ),
+      );
+      await pumpAccessView(tester);
+      final l10n = currentAppLocalizations;
+      double listEnd() {
+        final list = tester.widget<PrismListView>(find.byType(PrismListView));
+        return (list.padding! as EdgeInsets).bottom;
+      }
+
+      final plainEnd = listEnd();
+      expect(find.text(l10n.accessControlSelectedCount(2)), findsOneWidget);
+
+      pin(const ['com.example.chat', 'com.example.offline', 'not.installed']);
+      await tester.pump();
+      expect(find.text(l10n.accessControlSelectedCount(1)), findsOneWidget);
+      expect(find.text(nekoPinnedAppsCount(2)), findsOneWidget);
+      expect(listEnd(), plainEnd + NekoPinnedAppsFoot.extentFor(2));
+
+      container
+          .read(accessControlStateProvider.notifier)
+          .update((state) => state.copyWith(enable: false));
+      await tester.pump();
+      expect(find.text(l10n.accessControlDisabledDesc), findsOneWidget);
+      expect(find.text(nekoPinnedAppsCount(2)), findsOneWidget);
 
       await teardownView(tester);
     });

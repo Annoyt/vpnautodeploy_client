@@ -3,6 +3,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/neko/brand.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/views/config/on_demand.dart';
@@ -139,12 +140,22 @@ class HostsItem extends ConsumerWidget {
 }
 
 class AuthenticationItem extends ConsumerWidget {
-  const AuthenticationItem({super.key});
+  const AuthenticationItem({super.key, this.locked = false});
+
+  /// NekoVPN on Android keeps other apps out of the mixed port with this
+  /// login (lib/neko/secure_proxy.dart): once on, it stays on.
+  final bool locked;
 
   @override
   Widget build(BuildContext context, ref) {
+    final on = ref.watch(
+      networkSettingProvider.select((state) => state.authentication.enable),
+    );
+    final pinned = locked && on;
     return ConfigToggleItem(
       title: (l) => l.authentication,
+      subtitle: pinned ? (_) => nekoSetByService : null,
+      enabled: !pinned,
       selector: networkSettingProvider.select(
         (state) => state.authentication.enable,
       ),
@@ -319,7 +330,7 @@ class GeneralView extends ConsumerWidget {
             .ensureControllerSecret(),
       ),
       if (externalController) const ExternalControllerSecretItem(),
-      const AuthenticationItem(),
+      AuthenticationItem(locked: system.isAndroid),
       if (authentication) ...const [
         AuthenticationAccountItem(),
         AuthenticationPasswordItem(),

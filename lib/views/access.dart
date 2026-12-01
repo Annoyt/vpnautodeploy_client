@@ -4,6 +4,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/neko/bypass.dart';
+import 'package:fl_clash/neko/bypass_view.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -191,29 +192,18 @@ class _AccessViewState extends ConsumerState<AccessView>
     }
   }
 
-  Set<String> _viewPackageNames(AccessControlProps accessControl) {
-    return ref
-        .read(packagesProvider)
-        .whereVisible(
-          isFilterSystemApp: accessControl.isFilterSystemApp,
-          isFilterNonInternetApp: accessControl.isFilterNonInternetApp,
-        )
-        .map((item) => item.packageName)
-        .toSet();
-  }
-
   AccessControlProps _withSortedList(AccessControlProps accessControl) =>
       accessControl.copyWithNewList([...accessControl.currentList]..sort());
 
   void _handleSave() {
     final accessControl = ref.read(accessControlStateProvider);
-    final saved = _withSortedList(accessControl);
     ref
         .read(vpnSettingProvider.notifier)
-        .update((state) => state.copyWith(accessControlProps: saved));
-    unawaited(
-      nekoRecordBypassSave(access: saved, visible: _viewPackageNames(saved)),
-    );
+        .update(
+          (state) => state.copyWith(
+            accessControlProps: _withSortedList(accessControl),
+          ),
+        );
   }
 
   Future<void> _exportToClipboard() async {
@@ -338,6 +328,8 @@ class _AccessViewState extends ConsumerState<AccessView>
 
   Widget _buildContent({
     required List<Package> packages,
+    required Set<String> pinned,
+    required double footExtent,
     required bool isSearching,
   }) {
     return NullStatusSwitcher(
@@ -350,7 +342,12 @@ class _AccessViewState extends ConsumerState<AccessView>
         label: context.appLocalizations.noData,
         illustration: NullStatusIllustration.apps,
       ),
-      child: _PackageList(packages: packages, onSelected: _handleSelected),
+      child: _PackageList(
+        packages: packages,
+        pinned: pinned,
+        footExtent: footExtent,
+        onSelected: _handleSelected,
+      ),
     );
   }
 
@@ -394,6 +391,13 @@ class _AccessViewState extends ConsumerState<AccessView>
     final viewPackageNames = {
       for (final package in viewPackages) package.packageName,
     };
+    final installedPackageNames = {
+      for (final package in packages) package.packageName,
+    };
+    final pinned = installedPackageNames.intersection(
+      ref.watch(nekoServiceBypassProvider).toSet(),
+    );
+    final selectable = viewPackageNames.difference(pinned);
     final needsInstalledAppsPermission =
         packages.isEmpty && !_installedAppsPermissionGranted;
     // Only a choice of the user's changes the bar: a list still loading or
@@ -404,11 +408,11 @@ class _AccessViewState extends ConsumerState<AccessView>
             isSelectedAll: ref.watch(
               accessControlStateProvider.select(
                 (state) =>
-                    viewPackageNames.isNotEmpty &&
-                    state.currentList.toSet().containsAll(viewPackageNames),
+                    selectable.isNotEmpty &&
+                    state.currentList.toSet().containsAll(selectable),
               ),
             ),
-            allValueList: viewPackageNames.toList(),
+            allValueList: selectable.toList(),
           )
         : null;
     final saved = _withSortedList(
@@ -444,21 +448,25 @@ class _AccessViewState extends ConsumerState<AccessView>
         body: needsInstalledAppsPermission
             ? _buildInstalledAppsPermissionStatus()
             : FloatingFootBar(
-                bar: _AccessStatus(
-                  accessControl: accessControl,
-                  installedPackageNames: {
-                    for (final package in packages) package.packageName,
-                  },
-                  onAuthorize: _installedAppsPermissionGranted
-                      ? null
-                      : _handleGrantInstalledAppsPermission,
-                  onEnable: () =>
-                      _update((state) => state.copyWith(enable: true)),
+                bar: NekoPinnedAppsFoot(
+                  count: pinned.length,
+                  child: _AccessStatus(
+                    accessControl: accessControl,
+                    installedPackageNames: installedPackageNames,
+                    pinned: pinned,
+                    onAuthorize: _installedAppsPermissionGranted
+                        ? null
+                        : _handleGrantInstalledAppsPermission,
+                    onEnable: () =>
+                        _update((state) => state.copyWith(enable: true)),
+                  ),
                 ),
                 body: DisabledMask(
                   status: !accessControl.enable,
                   child: _buildContent(
                     packages: viewPackages,
+                    pinned: pinned,
+                    footExtent: NekoPinnedAppsFoot.extentFor(pinned.length),
                     isSearching: query.isNotEmpty,
                   ),
                 ),
@@ -481,9 +489,18 @@ List<String> _parsePackageNames(String text) => text
     .toList();
 
 class _PackageList extends ConsumerStatefulWidget {
-  const _PackageList({required this.packages, required this.onSelected});
+  const _PackageList({
+    required this.packages,
+    required this.pinned,
+    required this.footExtent,
+    required this.onSelected,
+  });
 
   final List<Package> packages;
+
+  /// The service's apps: always out of the VPN, whatever is picked here.
+  final Set<String> pinned;
+  final double footExtent;
   final ValueSetter<String> onSelected;
 
   @override
@@ -512,26 +529,35 @@ class _PackageListState extends ConsumerState<_PackageList>
     final selected = ref
         .watch(accessControlStateProvider.select((state) => state.currentList))
         .toSet();
+    final excludes = ref.watch(
+      accessControlStateProvider.select(
+        (state) => state.mode == AccessControlMode.rejectSelected,
+      ),
+    );
     return Scrollbar(
       controller: _controller,
       child: PrismListView(
         controller: _controller,
         padding: EdgeInsets.only(
           top: context.contentTopPadding,
-          bottom: context.bottomInset,
+          bottom: context.bottomInset + widget.footExtent,
         ),
         scrollCacheExtent: arrivalCacheExtent,
         itemCount: packages.length,
         itemExtent: 72,
         itemBuilder: (_, index) {
           final package = packages[index];
-          final value = selected.contains(package.packageName);
+          final locked = widget.pinned.contains(package.packageName);
+          final value = locked
+              ? excludes
+              : selected.contains(package.packageName);
           return MemoBuilder(
             key: Key(package.packageName),
-            inputs: [package, value],
+            inputs: [package, value, locked],
             builder: (_) => PackageListItem(
               package: package,
               value: value,
+              locked: locked,
               onChanged: (_) => widget.onSelected(package.packageName),
             ),
           );
@@ -545,12 +571,14 @@ class _AccessStatus extends ConsumerWidget {
   const _AccessStatus({
     required this.accessControl,
     required this.installedPackageNames,
+    required this.pinned,
     required this.onAuthorize,
     required this.onEnable,
   });
 
   final AccessControlProps accessControl;
   final Set<String> installedPackageNames;
+  final Set<String> pinned;
   final VoidCallback? onAuthorize;
   final VoidCallback onEnable;
 
@@ -558,8 +586,13 @@ class _AccessStatus extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selectedCount = ref.watch(
       accessControlStateProvider.select(
-        (state) =>
-            state.currentList.where(installedPackageNames.contains).length,
+        (state) => state.currentList
+            .where(
+              (name) =>
+                  installedPackageNames.contains(name) &&
+                  !pinned.contains(name),
+            )
+            .length,
       ),
     );
     final appLocalizations = context.appLocalizations;
@@ -628,12 +661,16 @@ class _AccessStatus extends ConsumerWidget {
 class PackageListItem extends StatelessWidget {
   final Package package;
   final bool value;
+
+  /// One of the service's apps: shown as the rule has it, never changed here.
+  final bool locked;
   final void Function(bool?) onChanged;
 
   const PackageListItem({
     super.key,
     required this.package,
     required this.value,
+    this.locked = false,
     required this.onChanged,
   });
 
@@ -646,13 +683,15 @@ class PackageListItem extends StatelessWidget {
         style: const TextStyle(overflow: TextOverflow.ellipsis),
         maxLines: 1,
       ),
-      subtitle: Text(
-        package.packageName,
-        style: const TextStyle(overflow: TextOverflow.ellipsis),
-        maxLines: 1,
-      ),
+      subtitle: locked
+          ? const NekoSetByServiceLabel()
+          : Text(
+              package.packageName,
+              style: const TextStyle(overflow: TextOverflow.ellipsis),
+              maxLines: 1,
+            ),
       value: value,
-      onChanged: onChanged,
+      onChanged: locked ? null : onChanged,
     );
   }
 }

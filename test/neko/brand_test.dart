@@ -79,6 +79,19 @@ void main() {
     }
   });
 
+  test('the service rule reads the same in both languages', () {
+    expect(Intl.withLocale('ru', () => nekoSetByService), 'Задано сервисом');
+    expect(Intl.withLocale('en', () => nekoSetByService), 'Set by the service');
+    expect(
+      Intl.withLocale('ru', () => nekoPinnedAppsCount(12)),
+      'Приложений сервиса всегда без VPN: 12',
+    );
+    expect(
+      Intl.withLocale('en', () => nekoPinnedAppsCount(1)),
+      'Service apps always without VPN: 1',
+    );
+  });
+
   test('upstream texts about the app name NekoVPN', () {
     expect(nekoBranded('Send a link to FlClash'), 'Send a link to NekoVPN');
     expect(nekoBranded('Ссылка в FlClash'), 'Ссылка в NekoVPN');

@@ -256,6 +256,7 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
     ),
   );
   final vpnSetting = ref.watch(vpnSettingProvider);
+  final serviceBypass = ref.watch(nekoServiceBypassProvider);
   final safeMode = ref.watch(safeModeProvider);
   final routeAddress = ref.watch(vpnRouteAddressProvider.future);
   final modules = ref.watch(mitmModuleNetworkProvider.future);
@@ -270,7 +271,10 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
     port: clashConfig.mixedPort,
     ipv6: vpnSetting.ipv6,
     dnsHijacking: vpnSetting.dnsHijacking,
-    accessControlProps: vpnSetting.accessControlProps,
+    accessControlProps: nekoPinnedAccess(
+      vpnSetting.accessControlProps,
+      serviceBypass,
+    ),
     allowBypass: vpnSetting.allowBypass,
     bypassDomain:
         (await modules).bypassDomain?.applyTo(networkSetting.bypassDomain) ??

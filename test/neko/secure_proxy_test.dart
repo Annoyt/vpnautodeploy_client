@@ -1,10 +1,6 @@
-import 'dart:io';
-
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/neko/secure_proxy.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import '../helpers/app_paths.dart';
 
 String _fixed(int length) => 'x' * length;
 
@@ -88,43 +84,11 @@ void main() {
     });
   });
 
-  group('once per install', () {
-    late Directory home;
-
-    setUp(() async {
-      home = await Directory.systemTemp.createTemp('neko_secure_proxy');
-      await useAppPaths(home);
-    });
-
-    tearDown(() => home.delete(recursive: true));
-
-    File flag() => File('${home.path}/$nekoSecureProxyFile');
-
-    test('not done until marked', () async {
-      expect(await nekoSecureProxyDone(), isFalse);
-      await nekoMarkSecureProxyDone();
-      expect(await nekoSecureProxyDone(), isTrue);
-      expect(flag().readAsStringSync(), '{"version":$nekoSecureProxyVersion}');
-      expect(File('${flag().path}.tmp').existsSync(), isFalse);
-    });
-
-    test('junk or another version is not done', () async {
-      for (final text in [
-        '{not json',
-        '[]',
-        '{}',
-        '{"version":0}',
-        '{"version":"1"}',
-      ]) {
-        flag().writeAsStringSync(text);
-        expect(await nekoSecureProxyDone(), isFalse, reason: text);
-      }
-    });
-
-    test('on Android the port is locked once, then left alone', () async {
+  group('on every launch', () {
+    test('Android locks an open port, and again after it opens', () {
       var settings = (vpn: const VpnProps(), network: const NetworkProps());
       var writes = 0;
-      Future<bool> apply() => nekoApplySecureProxy(
+      bool apply() => nekoApplySecureProxy(
         android: true,
         read: () => settings,
         write: (value) {
@@ -132,32 +96,52 @@ void main() {
           writes++;
         },
       );
-      expect(await apply(), isTrue);
+      expect(apply(), isTrue);
       expect(settings.vpn.systemProxy, isFalse);
-      expect(settings.network.authentication.credentials, hasLength(1));
-      expect(await nekoSecureProxyDone(), isTrue);
-      // Someone turns the system proxy back on: it stays on.
+      expect(nekoProxyLocked(settings.network), isTrue);
+      final login = settings.network.authentication;
+      expect(apply(), isFalse);
+      expect(settings.network.authentication, login);
+
+      // A backup restored without the login opens the port again.
       settings = (
-        vpn: settings.vpn.copyWith(systemProxy: true),
-        network: settings.network,
+        vpn: settings.vpn,
+        network: settings.network.copyWith(
+          authentication: login.copyWith(enable: false),
+        ),
       );
-      expect(await apply(), isFalse);
-      expect(settings.vpn.systemProxy, isTrue);
-      expect(writes, 1);
+      expect(apply(), isTrue);
+      expect(nekoProxyLocked(settings.network), isTrue);
+      expect(writes, 2);
     });
 
-    test('other systems keep upstream behaviour', () async {
+    test('a working login is left as it is, the system proxy too', () {
+      const network = NetworkProps(
+        authentication: AuthenticationProps(
+          enable: true,
+          username: 'me',
+          password: 'secret',
+        ),
+      );
       var writes = 0;
-      final changed = await nekoApplySecureProxy(
-        android: false,
-        read: () => (vpn: const VpnProps(), network: const NetworkProps()),
-        write: (_) {
-          writes++;
-        },
+      final changed = nekoApplySecureProxy(
+        android: true,
+        read: () => (vpn: const VpnProps(), network: network),
+        write: (_) => writes++,
       );
       expect(changed, isFalse);
       expect(writes, 0);
-      expect(await nekoSecureProxyDone(), isFalse);
+    });
+
+    test('other systems keep upstream behaviour', () {
+      var writes = 0;
+      final changed = nekoApplySecureProxy(
+        android: false,
+        read: () => (vpn: const VpnProps(), network: const NetworkProps()),
+        write: (_) => writes++,
+      );
+      expect(changed, isFalse);
+      expect(writes, 0);
     });
   });
 }
