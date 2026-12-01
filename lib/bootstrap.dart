@@ -11,6 +11,7 @@ import 'package:fl_clash/common/window.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/neko/bypass.dart';
 import 'package:fl_clash/neko/view_mode.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -120,11 +121,13 @@ class Bootstrap {
     final appStateOverrides = buildAppStateOverrides(appState);
     final configOverrides = buildConfigOverrides(config);
     final nekoAdvanced = await NekoViewStore.advanced();
+    final nekoBypass = await nekoServiceBypassApps(android: system.isAndroid);
     final container = ProviderContainer(
       overrides: [
         ...appStateOverrides,
         ...configOverrides,
         nekoAdvancedProvider.overrideWithBuild((_, _) => nekoAdvanced),
+        nekoServiceBypassProvider.overrideWithBuild((_, _) => nekoBypass),
       ],
     );
     globalState.container = container;
@@ -168,7 +171,7 @@ class Bootstrap {
     unawaited(
       _container.read(commonActionProvider.notifier).checkNekoSettings(),
     );
-    unawaited(_container.read(commonActionProvider.notifier).secureNekoProxy());
+    _container.read(commonActionProvider.notifier).secureNekoProxy();
     unawaited(
       autoLaunch?.updateStatus(_container.read(appSettingProvider).autoLaunch),
     );

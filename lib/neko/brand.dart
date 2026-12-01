@@ -442,6 +442,12 @@ String get nekoBypassAppsSubtitle => _isRu
     ? 'Сервисы из белых списков РФ идут мимо VPN'
     : 'Services on the Russian white lists go around the VPN';
 
+String get nekoSetByService => _isRu ? 'Задано сервисом' : 'Set by the service';
+
+String nekoPinnedAppsCount(int count) => _isRu
+    ? 'Приложений сервиса всегда без VPN: $count'
+    : 'Service apps always without VPN: $count';
+
 String get nekoAboutSubtitle =>
     _isRu ? 'Версия, обновления, бот' : 'Version, updates, the bot';
 

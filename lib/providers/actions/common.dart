@@ -146,10 +146,10 @@ class CommonAction extends _$CommonAction {
     await NekoSettingsStore.markShown(message.id);
   }
 
-  /// NekoVPN locks the local proxy against other apps, once per install
+  /// NekoVPN locks the local proxy against other apps on every launch
   /// (lib/neko/secure_proxy.dart).
-  Future<void> secureNekoProxy() async {
-    await nekoApplySecureProxy(
+  void secureNekoProxy() {
+    nekoApplySecureProxy(
       android: system.isAndroid,
       read: () => (
         vpn: ref.read(vpnSettingProvider),
@@ -162,9 +162,11 @@ class CommonAction extends _$CommonAction {
     );
   }
 
+  /// The service's list is a rule (lib/neko/bypass.dart).
   Future<void> applyNekoBypass(List<String> list) async {
     if (!system.isAndroid) return;
-    await nekoApplyBypass(
+    ref.read(nekoServiceBypassProvider.notifier).set(list);
+    await nekoApplyBypassTidy(
       list: list,
       read: () => ref.read(vpnSettingProvider).accessControlProps,
       write: (access) => ref

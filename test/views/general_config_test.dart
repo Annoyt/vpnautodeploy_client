@@ -1,6 +1,7 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/neko/brand.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
@@ -109,5 +110,93 @@ void main() {
     await tester.tap(find.text(l.submit));
     await tester.pumpAndSettle();
     expect(config().testUrl, 'https://probe.test/204');
+  });
+
+  testWidgets('the proxy account and the controller secret are never empty', (
+    tester,
+  ) async {
+    container
+        .read(networkSettingProvider.notifier)
+        .update(
+          (state) => state.copyWith(
+            authentication: const AuthenticationProps(
+              enable: true,
+              username: 'neko1',
+              password: 'secret',
+            ),
+          ),
+        );
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update(
+          (state) => state.copyWith(
+            externalController: ExternalControllerStatus.open,
+            secret: 'controller',
+          ),
+        );
+    await pumpGeneralView(tester);
+    final l = currentAppLocalizations;
+
+    Future<void> submit(String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.tap(find.text(l.submit));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.text(l.account));
+    await tester.pumpAndSettle();
+    await submit(' : ');
+    expect(find.text(l.emptyTip(l.account)), findsOneWidget);
+    await submit('neko2');
+    expect(
+      container.read(networkSettingProvider).authentication.username,
+      'neko2',
+    );
+
+    await tester.tap(find.text(l.externalControllerSecret));
+    await tester.pumpAndSettle();
+    await submit('  ');
+    expect(find.text(l.emptyTip(l.externalControllerSecret)), findsOneWidget);
+    await submit('rotated');
+    expect(config().secret, 'rotated');
+  });
+
+  testWidgets('a locked proxy login stays on, and one found off turns on', (
+    tester,
+  ) async {
+    container
+        .read(networkSettingProvider.notifier)
+        .update(
+          (state) => state.copyWith(
+            authentication: const AuthenticationProps(
+              enable: true,
+              username: 'neko1',
+              password: 'secret',
+            ),
+          ),
+        );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(child: AuthenticationItem(locked: true)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final l = currentAppLocalizations;
+    bool on() => container.read(networkSettingProvider).authentication.enable;
+
+    expect(find.text(nekoSetByService), findsOneWidget);
+    await tester.tap(find.text(l.authentication));
+    await tester.pumpAndSettle();
+    expect(on(), isTrue);
+
+    container
+        .read(networkSettingProvider.notifier)
+        .update((state) => state.copyWith.authentication(enable: false));
+    await tester.pumpAndSettle();
+    expect(find.text(nekoSetByService), findsNothing);
+    await tester.tap(find.text(l.authentication));
+    await tester.pumpAndSettle();
+    expect(on(), isTrue);
   });
 }
