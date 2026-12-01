@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/neko/brand.dart';
+import 'package:fl_clash/neko/update.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -89,19 +90,22 @@ class AboutView extends ConsumerWidget {
                     .read(appSettingProvider.notifier)
                     .update((state) => state.copyWith(autoCheckUpdate: value)),
               ),
-              ConfigOptionsItem<UpdateChannel>(
-                leading: const _GlyphBadge(glyph: AppGlyphs.updateChannel),
-                minHeight: badgeRowHeight,
-                title: (l) => l.updateChannel,
-                options: UpdateChannel.values,
-                textBuilder: (channel) => channel.label,
-                selector: appSettingProvider.select(
-                  (state) => state.updateChannel,
+              // NekoVPN: a test build follows test releases on either
+              // channel (Request.checkForUpdate), so it has none to pick.
+              if (!nekoTestBuild)
+                ConfigOptionsItem<UpdateChannel>(
+                  leading: const _GlyphBadge(glyph: AppGlyphs.updateChannel),
+                  minHeight: badgeRowHeight,
+                  title: (l) => l.updateChannel,
+                  options: UpdateChannel.values,
+                  textBuilder: (channel) => channel.label,
+                  selector: appSettingProvider.select(
+                    (state) => state.updateChannel,
+                  ),
+                  onChanged: (ref, value) => ref
+                      .read(appSettingProvider.notifier)
+                      .update((state) => state.copyWith(updateChannel: value)),
                 ),
-                onChanged: (ref, value) => ref
-                    .read(appSettingProvider.notifier)
-                    .update((state) => state.copyWith(updateChannel: value)),
-              ),
             ],
           ),
           generateSection(
