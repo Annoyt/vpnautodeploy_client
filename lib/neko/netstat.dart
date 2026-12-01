@@ -222,7 +222,7 @@ class NekoNetstatEvent {
     'ru': ru,
     'ours': ours,
     if (cell case final known?) 'cell': known.toJson(),
-    if (area case final known?) 'area': known,
+    'area': ?area,
   };
 
   static NekoNetstatEvent? fromJson(Object? json) {
