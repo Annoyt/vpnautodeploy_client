@@ -231,7 +231,7 @@ jobs:
             echo
             echo 'Что нового:'
             echo
-            dart run tool/neko/release_notes.dart "$version"
+            dart tool/neko/release_notes.dart "$version"
             echo
             echo "Все изменения форка: [CHANGELOG-NEKO.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG-NEKO.md)."
             echo

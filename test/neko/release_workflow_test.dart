@@ -179,6 +179,16 @@ void main() {
     expect(check, lessThan(ourNames.indexOf('Setup signing')));
   });
 
+  test('the release notes run without the workspace build hooks', () {
+    final notes = _step(ourSteps, 'Release notes')['run'] as String;
+    expect(notes, contains('dart tool/neko/release_notes.dart '));
+    expect(
+      notes,
+      isNot(contains('dart run ')),
+      reason: 'dart run builds every hook, and rust_api needs glib',
+    );
+  });
+
   group('a run by hand off a tag', () {
     final build = _step(ourSteps, 'Build')['run'] as String;
 
