@@ -14,6 +14,9 @@ final _publishes = RegExp(
 
 const _gate = "github.repository == 'chen08209/FlClash'";
 
+/// Only a push to main runs these: no branch's CI here tries them first.
+final _onMain = RegExp(r"github\.ref(_name)? == '(refs/heads/)?main'");
+
 String _fileName(File file) => file.uri.pathSegments.last;
 
 List<File> _upstreamWorkflows() {
@@ -41,14 +44,26 @@ bool _writesIssues(YamlMap doc, YamlMap job) {
   return writes(doc['permissions']) || writes(job['permissions']);
 }
 
-bool _publishing(YamlMap job) {
+List<YamlMap> _steps(YamlMap job) {
   final steps = job['steps'];
-  if (steps is! YamlList) return false;
-  for (final step in steps.whereType<YamlMap>()) {
-    final text = '${step['uses'] ?? ''} ${step['run'] ?? ''}';
-    if (_publishes.hasMatch(text)) return true;
-  }
-  return false;
+  return steps is YamlList ? steps.whereType<YamlMap>().toList() : const [];
+}
+
+bool _publishing(YamlMap job) {
+  return _steps(job).any(
+    (step) => _publishes.hasMatch('${step['uses'] ?? ''} ${step['run'] ?? ''}'),
+  );
+}
+
+Iterable<YamlMap> _mainOnly(YamlMap job) {
+  return [
+    job,
+    ..._steps(job),
+  ].where((part) => _onMain.hasMatch('${part['if'] ?? ''}'));
+}
+
+bool _heldBack(YamlMap jobs, String job, YamlMap part) {
+  return '${part['if'] ?? ''}'.contains(_gate) || _gated(jobs, job);
 }
 
 YamlMap _jobs(String source) {
@@ -72,6 +87,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: softprops/action-gh-release@v2
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - if: github.repository == 'chen08209/FlClash' && github.ref == 'refs/heads/main'
+        run: dart run tool/changelog.dart verify
+      - if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
+        run: dart run tool/changelog.dart verify
+      - if: "!startsWith(github.ref, 'refs/tags/v')"
+        run: dart run tool/test.dart
 ''';
 
 void main() {
@@ -80,6 +104,14 @@ void main() {
     expect(_publishing(jobs['upload'] as YamlMap), isTrue);
     expect(_gated(jobs, 'upload'), isTrue);
     expect(_gated(jobs, 'rogue'), isFalse);
+  });
+
+  test('the check finds what only main runs and tells it held back', () {
+    final jobs = _jobs(_sample);
+    final parts = _mainOnly(jobs['verify'] as YamlMap).toList();
+    expect(parts, hasLength(2));
+    expect(_heldBack(jobs, 'verify', parts.first), isTrue);
+    expect(_heldBack(jobs, 'verify', parts.last), isFalse);
   });
 
   test('upstream workflows are there to check', () {
@@ -103,6 +135,20 @@ void main() {
       for (final job in jobs.keys.cast<String>()) {
         if (!_publishing(jobs[job] as YamlMap)) continue;
         expect(_gated(jobs, job), isTrue, reason: '$name: job $job');
+      }
+    });
+
+    test('$name leaves what only main runs to chen08209/FlClash', () {
+      final jobs = _jobs(file.readAsStringSync());
+      for (final job in jobs.keys.cast<String>()) {
+        for (final part in _mainOnly(jobs[job] as YamlMap)) {
+          final what = '${part['name'] ?? part['run'] ?? 'the job'}';
+          expect(
+            _heldBack(jobs, job, part),
+            isTrue,
+            reason: '$name: $job, $what',
+          );
+        }
       }
     });
   }
