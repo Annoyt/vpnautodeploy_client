@@ -126,7 +126,9 @@ class CommonAction extends _$CommonAction {
         message: TextSpan(text: nekoUpdateText),
         confirmText: currentAppLocalizations.goDownload,
       );
-      if (update == true) unawaited(launchUrl(Uri.parse(nekoReleasesUrl)));
+      if (update == true) {
+        unawaited(ref.read(nekoLaunchProvider)(Uri.parse(nekoReleasesUrl)));
+      }
     }
     final message = await nekoMessageToShow(settings);
     if (message == null) return;
@@ -142,7 +144,7 @@ class CommonAction extends _$CommonAction {
         message: TextSpan(text: message.text),
         confirmText: nekoOpenLink,
       );
-      if (open == true) unawaited(launchUrl(Uri.parse(url)));
+      if (open == true) unawaited(ref.read(nekoLaunchProvider)(Uri.parse(url)));
     }
     await NekoSettingsStore.markShown(message.id);
   }
