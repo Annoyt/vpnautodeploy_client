@@ -43,6 +43,28 @@ final _flagged = [
   _group('Best', GroupType.URLTest, ['$_de Frankfurt'], now: '$_de Frankfurt'),
 ];
 
+/// The bot's profile since its §78: VPN's manual picks are «<server> →
+/// Cascade». hy2 is picked and does not answer: the pick runs Cascade,
+/// Cascade runs stls.
+final _picks = [
+  _group('VPN', GroupType.Selector, [
+    'Cascade',
+    'Auto',
+    'stls → Cascade',
+    'hy2 → Cascade',
+  ], now: 'hy2 → Cascade'),
+  _group('Cascade', GroupType.Fallback, ['u1-stls', 'u1-hy2'], now: 'u1-stls'),
+  _group('Auto', GroupType.URLTest, ['u1-stls', 'u1-hy2'], now: 'u1-stls'),
+  _group('stls → Cascade', GroupType.Fallback, [
+    'u1-stls',
+    'Cascade',
+  ], now: 'u1-stls'),
+  _group('hy2 → Cascade', GroupType.Fallback, [
+    'u1-hy2',
+    'Cascade',
+  ], now: 'Cascade'),
+];
+
 NekoSelection? _select(List<Group> groups, [Map<String, String>? map]) {
   return nekoSelectionOf(
     shown: groups,
@@ -169,6 +191,53 @@ void main() {
       );
       expect(none.title, 'Server: —');
       expect(none.subtitle, isNull);
+    });
+  });
+
+  group('manual picks (the bot\'s §78)', () {
+    test('a server picked by hand is a pick, not «Авто»', () {
+      final selection = _select(_picks)!;
+      expect(selection.member, 'hy2 → Cascade');
+      expect(selection.manual, isTrue);
+      expect(selection.auto, isFalse);
+      expect(selection.autoMember, 'Cascade');
+      // hy2 does not answer: the pick runs Cascade, Cascade runs stls
+      expect(selection.server, 'u1-stls');
+    });
+
+    test('Cascade and Auto are never a pick', () {
+      for (final member in ['Cascade', 'Auto']) {
+        final selection = _select(_picks, {'VPN': member})!;
+        expect(selection.manual, isFalse, reason: member);
+        expect(selection.auto, isTrue, reason: member);
+      }
+    });
+
+    test('only the bot names a pick', () {
+      expect(nekoIsManualPick('hy2 → Cascade'), isTrue);
+      expect(nekoIsManualPick('stls-sf → Cascade'), isTrue);
+      expect(nekoIsManualPick(nekoManualPickSuffix), isFalse);
+      expect(nekoIsManualPick('Cascade'), isFalse);
+      expect(nekoIsManualPick('u1-hy2'), isFalse);
+    });
+
+    test('the mode the bot hears', () {
+      expect(nekoModeOf(_select(_picks)), 'pick:hy2');
+      expect(nekoModeOf(_select(_picks, {'VPN': 'Cascade'})), 'cascade');
+      expect(nekoModeOf(_select(_picks, {'VPN': 'Auto'})), 'auto');
+      // an older profile: a bare server, nothing behind it
+      expect(nekoModeOf(_select(_neko, {'VPN': 'u1-de'})), 'server');
+      expect(nekoModeOf(_select(_flagged)), 'zone');
+      expect(nekoModeOf(null), isNull);
+    });
+
+    test('the exit card names the pick and what runs now', () {
+      final lines = Intl.withLocale(
+        'en',
+        () => nekoExitLines(exit: null, selection: _select(_picks)),
+      );
+      expect(lines.title, 'Server: hy2 → Cascade');
+      expect(lines.subtitle, 'u1-stls');
     });
   });
 }

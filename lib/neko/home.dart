@@ -592,6 +592,8 @@ class _NekoExitCardState extends ConsumerState<NekoExitCard> {
 }) {
   final pick = switch (selection) {
     null => null,
+    // «hy2 → Cascade» says it all: picked by hand, Cascade behind it
+    NekoSelection(manual: true, :final member) => nekoServer(member),
     NekoSelection(auto: true) => nekoServer(nekoAuto),
     NekoSelection(:final member) when member.isNotEmpty => nekoServer(member),
     _ => null,
@@ -601,10 +603,11 @@ class _NekoExitCardState extends ConsumerState<NekoExitCard> {
   if (country != null) {
     return (title: nekoCountryName(country), subtitle: pick);
   }
-  final auto = selection?.auto ?? false;
+  // what the automatic group, or the pick's Cascade, runs right now
+  final follows = (selection?.auto ?? false) || (selection?.manual ?? false);
   return (
     title: pick ?? nekoServer('—'),
-    subtitle: auto && server.isNotEmpty ? server : null,
+    subtitle: follows && server.isNotEmpty ? server : null,
   );
 }
 

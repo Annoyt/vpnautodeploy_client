@@ -86,6 +86,17 @@ const _autoTypes = {
   GroupType.LoadBalance,
 };
 
+/// The ending the bot gives VPN's manual picks: «hy2 → Cascade» is hy2
+/// picked by hand, with Cascade taking over when hy2 does not answer (the
+/// bot's `SubscriptionService.MANUAL_PICK_SUFFIX`, its AGENTS.md §78). The
+/// same string on both sides.
+const nekoManualPickSuffix = ' → Cascade';
+
+/// A server picked by hand with Cascade behind it, by the bot's name for it.
+bool nekoIsManualPick(String name) =>
+    name.length > nekoManualPickSuffix.length &&
+    name.endsWith(nekoManualPickSuffix);
+
 /// Where the first selector the Proxies page shows points.
 class NekoSelection {
   const NekoSelection({
@@ -95,6 +106,7 @@ class NekoSelection {
     required this.server,
     required this.autoMember,
     required this.zones,
+    this.manual = false,
   });
 
   final Group group;
@@ -103,6 +115,10 @@ class NekoSelection {
 
   /// The pick chooses by itself: a url-test, fallback or load-balance.
   final bool auto;
+
+  /// The pick is a server picked by hand with Cascade behind it
+  /// ([nekoIsManualPick]): a fallback group, but not «Авто».
+  final bool manual;
 
   final String server;
 
@@ -136,16 +152,21 @@ NekoSelection? nekoSelectionOf({
     final country = nekoCountryOf(proxy.name);
     if (country != null) {
       (zones[country] ??= []).add(proxy.name);
-    } else if (_autoTypes.contains(groups.getGroup(proxy.name)?.type)) {
+    } else if (!nekoIsManualPick(proxy.name) &&
+        _autoTypes.contains(groups.getGroup(proxy.name)?.type)) {
       autoMember ??= proxy.name;
     }
   }
+  final manual = nekoIsManualPick(member) && _autoTypes.contains(picked?.type);
   return NekoSelection(
     group: main,
     member: member,
+    manual: manual,
     auto:
         _autoTypes.contains(main.type) ||
-        (nekoCountryOf(member) == null && _autoTypes.contains(picked?.type)),
+        (!manual &&
+            nekoCountryOf(member) == null &&
+            _autoTypes.contains(picked?.type)),
     server: server == main.name ? '' : server,
     autoMember: autoMember,
     zones: zones,
@@ -167,4 +188,26 @@ String nekoZonePick(List<String> members, DelayMap delays) {
     }
   }
   return best ?? members.first;
+}
+
+/// How the app picks its server, as the bot hears it with each download of
+/// our profile (`neko_mode`, the bot's AGENTS.md §78): `cascade` or `auto`
+/// for VPN's automatic groups, `pick:<server>` for a server picked by hand
+/// with Cascade behind it, `server` for a bare server (a profile older than
+/// the picks: nothing behind it), `zone` for a country; null when there is
+/// nothing to tell. Never a name the bot did not give: no user, no address.
+String? nekoModeOf(NekoSelection? selection) {
+  if (selection == null || selection.member.isEmpty) return null;
+  final member = selection.member;
+  if (selection.manual) {
+    final server = member.substring(
+      0,
+      member.length - nekoManualPickSuffix.length,
+    );
+    return RegExp(r'^[a-z0-9-]{1,32}$').hasMatch(server)
+        ? 'pick:$server'
+        : 'pick';
+  }
+  if (selection.auto) return member == 'Cascade' ? 'cascade' : 'auto';
+  return nekoCountryOf(member) != null ? 'zone' : 'server';
 }

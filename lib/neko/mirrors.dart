@@ -84,6 +84,24 @@ class NekoMirrorStore {
   }
 }
 
+/// The query parameter a download of our profile tells the bot with how the
+/// app picks its server ([nekoModeOf] in zones.dart, the bot's AGENTS.md
+/// §78). The bot keeps it per user.
+const nekoModeParam = 'neko_mode';
+
+/// [url] with [mode] in its query, any earlier one replaced; [url] as it is
+/// without a mode or for anything but http(s).
+String nekoUrlWithMode(String url, String? mode) {
+  if (mode == null || mode.isEmpty) return url;
+  final uri = Uri.tryParse(url);
+  if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
+    return url;
+  }
+  final query = Map<String, List<String>>.of(uri.queryParametersAll);
+  query[nekoModeParam] = [mode];
+  return uri.replace(queryParameters: query).toString();
+}
+
 /// Fetches one address of a profile. Tests stand in for the network here:
 /// [request] keeps the first HttpClient it makes for the whole isolate.
 @visibleForTesting
@@ -93,17 +111,20 @@ Future<Response<Uint8List>> Function(String url) nekoFetchProfile =
 /// Downloads a URL profile from [url] or, when that fails, from the
 /// mirrors its last answer named, in that order. The answer's headers
 /// replace the stored mirrors and plan. When no address answers, the
-/// profile's own error is the one rethrown.
+/// profile's own error is the one rethrown. [mode] goes along to our bot
+/// only: a profile it named a plan for with its last answer; another
+/// subscription hears nothing of the app.
 Future<Response<Uint8List>> nekoDownloadProfile(
   int profileId,
   String url, {
   Future<Response<Uint8List>> Function(String url)? download,
+  String? mode,
 }) async {
-  final response = await _fromAnyAddress(
-    profileId,
-    url,
-    download ?? nekoFetchProfile,
-  );
+  final fetch = download ?? nekoFetchProfile;
+  final ours = mode != null && await NekoPlanStore.of(profileId) != null;
+  Future<Response<Uint8List>> fetchWithMode(String address) =>
+      fetch(ours ? nekoUrlWithMode(address, mode) : address);
+  final response = await _fromAnyAddress(profileId, url, fetchWithMode);
   final header = response.headers.value(nekoMirrorsHeader);
   await NekoMirrorStore.put(profileId, nekoMirrorsFromHeader(header, url: url));
   final plan = NekoPlan.fromHeader(response.headers.value(nekoPlanHeader));
