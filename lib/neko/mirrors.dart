@@ -97,7 +97,8 @@ String nekoUrlWithMode(String url, String? mode) {
   if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
     return url;
   }
-  final query = {...uri.queryParametersAll, nekoModeParam: [mode]};
+  final query = Map<String, List<String>>.of(uri.queryParametersAll);
+  query[nekoModeParam] = [mode];
   return uri.replace(queryParameters: query).toString();
 }
 
@@ -121,11 +122,9 @@ Future<Response<Uint8List>> nekoDownloadProfile(
 }) async {
   final fetch = download ?? nekoFetchProfile;
   final ours = mode != null && await NekoPlanStore.of(profileId) != null;
-  final response = await _fromAnyAddress(
-    profileId,
-    url,
-    ours ? (address) => fetch(nekoUrlWithMode(address, mode)) : fetch,
-  );
+  Future<Response<Uint8List>> fetchWithMode(String address) =>
+      fetch(ours ? nekoUrlWithMode(address, mode) : address);
+  final response = await _fromAnyAddress(profileId, url, fetchWithMode);
   final header = response.headers.value(nekoMirrorsHeader);
   await NekoMirrorStore.put(profileId, nekoMirrorsFromHeader(header, url: url));
   final plan = NekoPlan.fromHeader(response.headers.value(nekoPlanHeader));
