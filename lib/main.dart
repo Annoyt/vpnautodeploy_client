@@ -14,6 +14,7 @@ import 'common/app_data.dart';
 import 'common/common.dart';
 import 'common/preferences_store.dart';
 import 'common/window.dart';
+import 'neko/mode.dart';
 
 void main() {
   runZonedGuarded(
@@ -39,6 +40,7 @@ void main() {
         await FlClashHttpOverrides.trustCoreRoots();
         HttpOverrides.global = FlClashHttpOverrides(container);
         request.attach(container.read);
+        nekoModeRead = container.read;
         runApp(
           UncontrolledProviderScope(
             container: container,

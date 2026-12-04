@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:fl_clash/neko/mirrors.dart';
+import 'package:fl_clash/neko/quota.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/app_paths.dart';
@@ -143,6 +144,52 @@ void main() {
       Directory(storeFile().path).createSync();
       await NekoMirrorStore.put(1, [_m1]);
       expect(await NekoMirrorStore.of(1), isEmpty);
+    });
+  });
+
+  group('the mode (the bot\'s §78)', () {
+    test('a mode joins the query, an older one replaced', () {
+      expect(nekoUrlWithMode(_url, 'cascade'), '$_url&neko_mode=cascade');
+      final again = Uri.parse(
+        nekoUrlWithMode('$_url&neko_mode=auto', 'pick:hy2'),
+      );
+      expect(again.queryParametersAll[nekoModeParam], ['pick:hy2']);
+      expect(again.queryParameters['format'], 'clash');
+      expect(
+        nekoUrlWithMode('https://h.example/sub/t', 'auto'),
+        'https://h.example/sub/t?neko_mode=auto',
+      );
+    });
+
+    test('no mode, or not http(s): the URL as it is', () {
+      expect(nekoUrlWithMode(_url, null), _url);
+      expect(nekoUrlWithMode(_url, ''), _url);
+      expect(nekoUrlWithMode('content://x/y', 'auto'), 'content://x/y');
+    });
+
+    test('our profile tells it at every address it tries', () async {
+      await NekoPlanStore.put(7, const NekoPlan(paid: true));
+      await NekoMirrorStore.put(7, [_m1]);
+      final withMode = nekoUrlWithMode(_m1, 'pick:hy2');
+      final net = _Network({withMode: _answer(_m1)});
+      await nekoDownloadProfile(
+        7,
+        _url,
+        download: net.download,
+        mode: 'pick:hy2',
+      );
+      expect(net.asked, [nekoUrlWithMode(_url, 'pick:hy2'), withMode]);
+    });
+
+    test('a profile the bot did not name a plan for hears nothing', () async {
+      final net = _Network({_url: _answer(_url)});
+      await nekoDownloadProfile(
+        8,
+        _url,
+        download: net.download,
+        mode: 'cascade',
+      );
+      expect(net.asked, [_url]);
     });
   });
 }
