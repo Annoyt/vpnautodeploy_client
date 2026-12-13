@@ -5,6 +5,7 @@ import 'package:dio/dio.dart' show Headers;
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/neko/mirrors.dart';
+import 'package:fl_clash/neko/mode.dart';
 import 'package:fl_clash/neko/profile_update.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
@@ -186,7 +187,11 @@ extension ProfileExtension on Profile {
   }
 
   Future<Profile> update({required ValidateConfig validate}) async {
-    final response = await nekoDownloadProfile(id, url);
+    final response = await nekoDownloadProfile(
+      id,
+      url,
+      mode: nekoCurrentMode(),
+    );
     return withSubscriptionHeaders(response.headers).saveFile(
       decompressUnlabeled(response.data ?? Uint8List(0)),
       validate: validate,
