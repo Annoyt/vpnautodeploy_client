@@ -86,7 +86,7 @@ class NekoMirrorStore {
 
 /// The query parameter a download of our profile tells the bot with how the
 /// app picks its server ([nekoModeOf] in zones.dart, the bot's AGENTS.md
-/// §78). The bot keeps it per user.
+/// §79). The bot keeps it per user.
 const nekoModeParam = 'neko_mode';
 
 /// [url] with [mode] in its query, any earlier one replaced; [url] as it is

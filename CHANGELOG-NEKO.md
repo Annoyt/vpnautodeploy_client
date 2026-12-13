@@ -18,7 +18,7 @@
 
 ### Для разработчиков
 
-- Бот (§78 его AGENTS.md) отдаёт в группе VPN вместо голых серверов группы
+- Бот (§79 его AGENTS.md) отдаёт в группе VPN вместо голых серверов группы
   «<сервер> → Cascade»: выбранный руками сервер, а за ним Cascade.
   `zones.dart` узнаёт их по `nekoManualPickSuffix` — та же строка, что
   `SubscriptionService.MANUAL_PICK_SUFFIX` бота: `NekoSelection.manual`,

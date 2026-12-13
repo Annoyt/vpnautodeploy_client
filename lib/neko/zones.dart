@@ -88,7 +88,7 @@ const _autoTypes = {
 
 /// The ending the bot gives VPN's manual picks: «hy2 → Cascade» is hy2
 /// picked by hand, with Cascade taking over when hy2 does not answer (the
-/// bot's `SubscriptionService.MANUAL_PICK_SUFFIX`, its AGENTS.md §78). The
+/// bot's `SubscriptionService.MANUAL_PICK_SUFFIX`, its AGENTS.md §79). The
 /// same string on both sides.
 const nekoManualPickSuffix = ' → Cascade';
 
@@ -191,7 +191,7 @@ String nekoZonePick(List<String> members, DelayMap delays) {
 }
 
 /// How the app picks its server, as the bot hears it with each download of
-/// our profile (`neko_mode`, the bot's AGENTS.md §78): `cascade` or `auto`
+/// our profile (`neko_mode`, the bot's AGENTS.md §79): `cascade` or `auto`
 /// for VPN's automatic groups, `pick:<server>` for a server picked by hand
 /// with Cascade behind it, `server` for a bare server (a profile older than
 /// the picks: nothing behind it), `zone` for a country; null when there is

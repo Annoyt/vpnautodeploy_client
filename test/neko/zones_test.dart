@@ -43,7 +43,7 @@ final _flagged = [
   _group('Best', GroupType.URLTest, ['$_de Frankfurt'], now: '$_de Frankfurt'),
 ];
 
-/// The bot's profile since its §78: VPN's manual picks are «<server> →
+/// The bot's profile since its §79: VPN's manual picks are «<server> →
 /// Cascade». hy2 is picked and does not answer: the pick runs Cascade,
 /// Cascade runs stls.
 final _picks = [
@@ -194,7 +194,7 @@ void main() {
     });
   });
 
-  group('manual picks (the bot\'s §78)', () {
+  group('manual picks (the bot\'s §79)', () {
     test('a server picked by hand is a pick, not «Авто»', () {
       final selection = _select(_picks)!;
       expect(selection.member, 'hy2 → Cascade');

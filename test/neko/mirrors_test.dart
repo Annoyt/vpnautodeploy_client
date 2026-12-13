@@ -147,7 +147,7 @@ void main() {
     });
   });
 
-  group('the mode (the bot\'s §78)', () {
+  group('the mode (the bot\'s §79)', () {
     test('a mode joins the query, an older one replaced', () {
       expect(nekoUrlWithMode(_url, 'cascade'), '$_url&neko_mode=cascade');
       final again = Uri.parse(
