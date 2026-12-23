@@ -23,6 +23,13 @@ void useNekoLayout() {
   addTearDown(() => debugNekoLayout = null);
 }
 
+/// The same layout on a computer.
+void useNekoDesktop() {
+  useNekoLayout();
+  debugNekoDesktop = true;
+  addTearDown(() => debugNekoDesktop = null);
+}
+
 class Launches {
   final opened = <String>[];
   var answer = true;

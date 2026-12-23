@@ -329,13 +329,22 @@ jobs:
           done
           ls -la release
 
-      # What no other check sees: the installer installs, the app starts its
-      # core, keeps its data apart from FlClash's, and leaves when removed.
-      - name: Install, start and remove it
+      # Before the check: a build that fails it is the one to look into. The
+      # release job needs this whole job, so nothing unchecked is released.
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nekovpn-windows
+          path: release/
+          retention-days: 30
+
+      # What no other check sees: a person's way from the installer to a page
+      # through the VPN, and nothing left behind after the removal.
+      - name: Install, use and remove it
         shell: pwsh
         run: tool/neko/windows_smoke.ps1
 
-      - name: Upload what the start looked like
+      - name: Upload what the screens looked like
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -343,13 +352,6 @@ jobs:
           path: smoke/
           if-no-files-found: ignore
           retention-days: 14
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: nekovpn-windows
-          path: release/
-          retention-days: 30
 
   release:
     name: Draft release

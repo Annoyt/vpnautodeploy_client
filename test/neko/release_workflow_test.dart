@@ -221,16 +221,15 @@ void main() {
       );
     });
 
-    test('is installed, started and removed before it is uploaded', () {
-      final smoke = names.indexOf('Install, start and remove it');
-      expect(smoke, greaterThan(names.indexOf('Build')));
-      expect(smoke, lessThan(names.indexOf('Upload artifact')));
+    test('is used the way a person uses it, or the job fails', () {
+      const step = 'Install, use and remove it';
+      expect(names.indexOf(step), greaterThan(names.indexOf('Build')));
       final script = File('tool/neko/windows_smoke.ps1');
-      expect(
-        _step(windowsSteps, 'Install, start and remove it')['run'],
-        script.path,
-      );
-      expect(script.existsSync(), isTrue);
+      expect(_step(windowsSteps, step)['run'], script.path);
+      expect(_step(windowsSteps, step)['continue-on-error'], isNull);
+      expect(_step(windowsSteps, step)['if'], isNull);
+      expect(script.readAsStringSync(), contains('windows_smoke_exit.py'));
+      expect(File('tool/neko/windows_smoke_exit.py').existsSync(), isTrue);
     });
 
     test("carries the name the app's update asks for", () {

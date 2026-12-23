@@ -19,6 +19,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'brand.dart';
+import 'layout.dart';
 import 'links.dart';
 import 'quota.dart';
 import 'quota_view.dart';
@@ -631,8 +632,8 @@ class _Speed extends StatelessWidget {
   }
 }
 
-/// Shown while there is no subscription: paste the link, scan its code, or
-/// ask the bot for one.
+/// Shown while there is no subscription: paste the link, scan its code
+/// (a phone), or ask the bot for one.
 class NekoAddCard extends ConsumerWidget {
   const NekoAddCard({super.key});
 
@@ -662,19 +663,24 @@ class NekoAddCard extends ConsumerWidget {
             label: nekoPasteLink,
             onPressed: () => nekoPasteSubscription(context, ref),
           ),
-          TonalButton(
-            size: TonalButtonSize.bar,
-            glyph: AppGlyphs.qrCode,
-            label: nekoScanQr,
-            onPressed: () => AddProfileMenu.scan(context, ref),
-          ),
+          // A computer has no camera to point: there the scan reads a file.
+          if (!nekoDesktop)
+            TonalButton(
+              size: TonalButtonSize.bar,
+              glyph: AppGlyphs.qrCode,
+              label: nekoScanQr,
+              onPressed: () => AddProfileMenu.scan(context, ref),
+            ),
           TonalButton(
             size: TonalButtonSize.bar,
             glyph: AppGlyphs.send,
             label: nekoOpenBot,
             onPressed: () => nekoOpen(ref, Uri.parse(nekoBotAppUrl)),
           ),
-          Text(nekoVpnPromptNote, style: DashboardText.label(context)),
+          Text(
+            nekoDesktop ? nekoDesktopNote : nekoVpnPromptNote,
+            style: DashboardText.label(context),
+          ),
         ],
       ),
     );

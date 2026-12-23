@@ -106,7 +106,9 @@ void main() {
     expect(find.text(nekoNoSubscription), findsOneWidget);
     expect(find.text(nekoRefreshSubscription), findsNothing);
     expect(find.byType(NekoAddCard), findsOneWidget);
+    expect(find.text(nekoScanQr), findsOneWidget);
     expect(find.text(nekoVpnPromptNote), findsOneWidget);
+    expect(find.text(nekoDesktopNote), findsNothing);
     expect(find.byType(NekoExitCard), findsNothing);
     expect(find.text(nekoCannotConnect), findsOneWidget);
     expect(find.textContaining(nekoSubscriptionRow('')), findsNothing);
@@ -114,6 +116,23 @@ void main() {
     await tester.tap(find.text(nekoOpenBot));
     await tester.pumpAndSettle();
     expect(app.launches.opened, [nekoBotAppUrl]);
+  });
+
+  testWidgets('on a computer: no camera, no Android prompt, one column', (
+    tester,
+  ) async {
+    useNekoDesktop();
+    final app = NekoTestApp();
+    await app.pump(tester, const DashboardView(), size: const Size(1280, 880));
+    expect(find.byType(NekoHomeView), findsOneWidget);
+    expect(find.text(nekoPasteLink), findsOneWidget);
+    expect(find.text(nekoOpenBot), findsOneWidget);
+    expect(find.text(nekoScanQr), findsNothing);
+    expect(find.text(nekoVpnPromptNote), findsNothing);
+    expect(find.text(nekoDesktopNote), findsOneWidget);
+    final card = tester.getRect(find.byType(NekoConnectCard));
+    expect(card.width, lessThan(700));
+    expect(card.center.dx, moreOrLessEquals(640, epsilon: 1));
   });
 
   testWidgets('the grey button asks for one: add, Telegram, a letter', (
