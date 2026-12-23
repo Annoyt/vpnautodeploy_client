@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:fl_clash/common/release_asset.dart';
+import 'package:fl_clash/neko/update_assets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yaml/yaml.dart';
 
@@ -137,6 +138,8 @@ void main() {
   final ours = _workflow('neko-release.yaml');
   final upstreamSteps = _steps(upstream, 'build');
   final ourSteps = _steps(ours, 'android');
+  final windowsSteps = _steps(ours, 'windows');
+  final releaseSteps = _steps(ours, 'release');
   final ourNames = [for (final step in ourSteps) step['name']];
 
   test('upstream release build is the one ours was compared with', () {
@@ -180,13 +183,70 @@ void main() {
   });
 
   test('the release notes run without the workspace build hooks', () {
-    final notes = _step(ourSteps, 'Release notes')['run'] as String;
+    final notes = _step(releaseSteps, 'Release notes')['run'] as String;
     expect(notes, contains('dart tool/neko/release_notes.dart '));
     expect(
       notes,
       isNot(contains('dart run ')),
       reason: 'dart run builds every hook, and rust_api needs glib',
     );
+  });
+
+  group('the Windows build', () {
+    final names = [for (final step in windowsSteps) step['name']];
+
+    test('reads its toolchain and CA bundle as the Android one does', () {
+      final read = _step(windowsSteps, "Toolchain from upstream's build.yaml");
+      for (final key in [
+        'FLUTTER_VERSION',
+        'GO_VERSION',
+        'CA_BUNDLE',
+        'CA_BUNDLE_SHA256',
+      ]) {
+        expect(read['run'], contains('pin $key '), reason: key);
+      }
+      expect(
+        _step(windowsSteps, 'Fetch CA certificates')['run'],
+        _step(upstreamSteps, 'Fetch CA certificates')['run'],
+      );
+    });
+
+    test('is installed, started and removed before it is uploaded', () {
+      final smoke = names.indexOf('Install, start and remove it');
+      expect(smoke, greaterThan(names.indexOf('Build')));
+      expect(smoke, lessThan(names.indexOf('Upload artifact')));
+      final script = File('tool/neko/windows_smoke.ps1');
+      expect(
+        _step(windowsSteps, 'Install, start and remove it')['run'],
+        script.path,
+      );
+      expect(script.existsSync(), isTrue);
+    });
+
+    test("carries the name the app's update asks for", () {
+      const step = 'Collect the installer and the portable zip';
+      expect(
+        _step(windowsSteps, step)['run'],
+        contains(r'release/NekoVPN-$version-windows-x64-$form'),
+      );
+      const tag = 'v0.9.5-neko.3';
+      expect(
+        nekoUpdateAssetName(tag, ReleaseOs.windows, ReleaseArch.amd64),
+        'NekoVPN-0.9.5-neko.3-windows-x64-setup.exe',
+      );
+    });
+  });
+
+  test('a release needs both builds and holds all their files', () {
+    final job = (ours['jobs'] as YamlMap)['release'] as YamlMap;
+    expect(job['needs'], ['android', 'windows']);
+    expect(job['if'], "startsWith(github.ref, 'refs/tags/')");
+    final names = [for (final step in releaseSteps) step['name']];
+    expect(
+      names.indexOf('Checksums'),
+      greaterThan(names.indexOf('Collect the files')),
+    );
+    expect(names.last, 'Draft release');
   });
 
   group('a run by hand off a tag', () {
