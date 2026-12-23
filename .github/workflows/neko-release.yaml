@@ -34,8 +34,6 @@ jobs:
   android:
     name: Android
     runs-on: ubuntu-latest
-    outputs:
-      flutter: ${{ env.FLUTTER_VERSION }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -220,11 +218,49 @@ jobs:
           path: release/
           retention-days: 30
 
+  # The same reading for the jobs below: a Windows runner has no yq.
+  toolchain:
+    name: Toolchain
+    runs-on: ubuntu-latest
+    outputs:
+      flutter: ${{ steps.read.outputs.FLUTTER_VERSION }}
+      go: ${{ steps.read.outputs.GO_VERSION }}
+      ca_bundle: ${{ steps.read.outputs.CA_BUNDLE }}
+      ca_sha256: ${{ steps.read.outputs.CA_BUNDLE_SHA256 }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/workflows/build.yaml
+          sparse-checkout-cone-mode: false
+
+      - name: Toolchain from upstream's build.yaml
+        id: read
+        run: |
+          pin() {
+            value="$(yq -e "$2" .github/workflows/build.yaml)" || {
+              echo "build.yaml has no $1 at $2" >&2
+              exit 1
+            }
+            echo "$1=$value" | tee -a "$GITHUB_OUTPUT"
+          }
+          ca='.jobs.build.steps[] | select(.name == "Fetch CA certificates")'
+          pin FLUTTER_VERSION '.env.FLUTTER_VERSION'
+          pin GO_VERSION '.env.GO_VERSION'
+          pin CA_BUNDLE "$ca | .env.CA_BUNDLE"
+          pin CA_BUNDLE_SHA256 "$ca | .env.CA_BUNDLE_SHA256"
+
   # Upstream's Windows build (build.yaml, job "build", windows amd64) with our
   # names. Not signed: Windows shows its SmartScreen warning at the first run.
   windows:
     name: Windows
+    needs: toolchain
     runs-on: windows-2022
+    env:
+      FLUTTER_VERSION: ${{ needs.toolchain.outputs.flutter }}
+      GO_VERSION: ${{ needs.toolchain.outputs.go }}
+      CA_BUNDLE: ${{ needs.toolchain.outputs.ca_bundle }}
+      CA_BUNDLE_SHA256: ${{ needs.toolchain.outputs.ca_sha256 }}
     defaults:
       run:
         shell: bash
@@ -236,21 +272,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
-
-      - name: Toolchain from upstream's build.yaml
-        run: |
-          pin() {
-            value="$(yq -e "$2" .github/workflows/build.yaml)" || {
-              echo "build.yaml has no $1 at $2" >&2
-              exit 1
-            }
-            echo "$1=$value" | tee -a "$GITHUB_ENV"
-          }
-          ca='.jobs.build.steps[] | select(.name == "Fetch CA certificates")'
-          pin FLUTTER_VERSION '.env.FLUTTER_VERSION'
-          pin GO_VERSION '.env.GO_VERSION'
-          pin CA_BUNDLE "$ca | .env.CA_BUNDLE"
-          pin CA_BUNDLE_SHA256 "$ca | .env.CA_BUNDLE_SHA256"
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -333,7 +354,7 @@ jobs:
   release:
     name: Draft release
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [android, windows]
+    needs: [toolchain, android, windows]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -344,7 +365,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: ${{ needs.android.outputs.flutter }}
+          flutter-version: ${{ needs.toolchain.outputs.flutter }}
           cache: false
 
       - name: Install dependencies

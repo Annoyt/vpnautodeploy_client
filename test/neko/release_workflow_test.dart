@@ -196,7 +196,12 @@ void main() {
     final names = [for (final step in windowsSteps) step['name']];
 
     test('reads its toolchain and CA bundle as the Android one does', () {
-      final read = _step(windowsSteps, "Toolchain from upstream's build.yaml");
+      final read = _step(
+        _steps(ours, 'toolchain'),
+        "Toolchain from upstream's build.yaml",
+      );
+      final job = (ours['jobs'] as YamlMap)['windows'] as YamlMap;
+      expect(job['needs'], 'toolchain');
       for (final key in [
         'FLUTTER_VERSION',
         'GO_VERSION',
@@ -204,6 +209,11 @@ void main() {
         'CA_BUNDLE_SHA256',
       ]) {
         expect(read['run'], contains('pin $key '), reason: key);
+        expect(
+          (job['env'] as YamlMap)[key],
+          contains('needs.toolchain.outputs.'),
+          reason: key,
+        );
       }
       expect(
         _step(windowsSteps, 'Fetch CA certificates')['run'],
@@ -239,7 +249,7 @@ void main() {
 
   test('a release needs both builds and holds all their files', () {
     final job = (ours['jobs'] as YamlMap)['release'] as YamlMap;
-    expect(job['needs'], ['android', 'windows']);
+    expect(job['needs'], ['toolchain', 'android', 'windows']);
     expect(job['if'], "startsWith(github.ref, 'refs/tags/')");
     final names = [for (final step in releaseSteps) step['name']];
     expect(
