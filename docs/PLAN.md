@@ -125,7 +125,8 @@
 ## 5. Сборка, подпись, раздача
 
 - **CI:** GitHub Actions, матрица как в апстриме: Android (arm64-v8a,
-  armeabi-v7a, x86_64), Windows x64 (installer + portable), macOS (Apple
+  armeabi-v7a, x86_64), Windows x64 (installer + portable; **сделано
+  2026-12-23**, `neko-release.yaml`, job `windows`), macOS (Apple
   Silicon + Intel), Linux (deb, rpm, AppImage). Релиз — из тега.
 - **Подпись:** Android — свой keystore (пользователи официального FlClash
   обновиться поверх не смогут, нужна переустановка — сказать об этом явно);
