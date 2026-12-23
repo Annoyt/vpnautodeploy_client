@@ -1,34 +1,43 @@
 import 'dart:convert';
 
 /// The app chooser on GitHub Pages: a static copy of the bot's /app page
-/// (bot AGENTS.md section 45), without the user's subscription. A visitor
-/// gets the subscription from the bot; this page is where to find the apps
-/// when the bot's own domain does not open.
+/// (bot AGENTS.md sections 45, 72 and 82), without the user's subscription.
+/// A visitor gets the subscription from the bot; this page is where to find
+/// the apps when the bot's own domain does not open.
 
 const nekoSiteBot = 'https://t.me/neko_vpnbot';
 const nekoSiteReleases =
     'https://github.com/Annoyt/vpnautodeploy_client/releases';
 const nekoSiteSource = 'https://github.com/Annoyt/vpnautodeploy_client';
-const _hiddify = 'https://hiddify.com/';
 const _flclash = 'https://chen08209.github.io/FlClash/#download';
-const _karing = 'https://karing.app/';
+const _clashMi = 'https://apps.apple.com/ru/app/clash-mi/id6744321968';
 
 /// The APK builds a release carries; the first is what nearly every phone
 /// takes.
 const nekoSiteAbis = ['arm64-v8a', 'armeabi-v7a', 'x86_64'];
 
+/// The Windows installer of a release (neko-release.yaml names it).
+const nekoSiteWindows = '-windows-x64-setup.exe';
+
 final _nekoTag = RegExp(r'^v\d+\.\d+\.\d+-neko\.\d+$');
+
+typedef NekoSiteInstaller = ({String tag, String url, int size});
 
 typedef NekoSiteRelease = ({
   String tag,
   Map<String, ({String url, int size})> apks,
+  NekoSiteInstaller? windows,
 });
 
 /// The newest published NekoVPN release with an APK for the common ABI,
 /// from GitHub's release list (newest first): drafts and other tags are
-/// skipped, pre-releases taken (every NekoVPN build is one so far).
+/// skipped, pre-releases taken (every NekoVPN build is one so far). The
+/// Windows installer is the newest one of any release: a release may carry
+/// the phone's files only.
 NekoSiteRelease? nekoSiteLatest(Object? releases) {
   if (releases is! List) return null;
+  ({String tag, Map<String, ({String url, int size})> apks})? newest;
+  NekoSiteInstaller? windows;
   for (final release in releases) {
     if (release is! Map || release['draft'] == true) continue;
     final tag = release['tag_name'];
@@ -39,16 +48,24 @@ NekoSiteRelease? nekoSiteLatest(Object? releases) {
       final name = asset['name'];
       final url = asset['browser_download_url'];
       if (name is! String || url is! String) continue;
+      final size = switch (asset['size']) {
+        final int size => size,
+        _ => 0,
+      };
+      if (name.endsWith(nekoSiteWindows)) {
+        windows ??= (tag: tag, url: url, size: size);
+      }
       for (final abi in nekoSiteAbis) {
         if (name.endsWith('-android-$abi.apk')) {
-          final size = asset['size'];
-          apks[abi] = (url: url, size: size is int ? size : 0);
+          apks[abi] = (url: url, size: size);
         }
       }
     }
-    if (apks.containsKey(nekoSiteAbis.first)) return (tag: tag, apks: apks);
+    if (apks.containsKey(nekoSiteAbis.first)) newest ??= (tag: tag, apks: apks);
+    if (newest != null && windows != null) break;
   }
-  return null;
+  if (newest == null) return null;
+  return (tag: newest.tag, apks: newest.apks, windows: windows);
 }
 
 /// Opens the visitor's own platform; without a script the Android section
@@ -110,6 +127,27 @@ String nekoSitePage(NekoSiteRelease? release) {
     );
   }
 
+  // A computer: NekoVPN is for Windows, FlClash for the other systems. Until
+  // a release carries the installer, FlClash alone.
+  final windows = release?.windows;
+  final desktop = windows == null
+      ? [app('FlClash', _flclashPcAbout, _flclash, recommended: true)]
+      : [
+          app(
+            'NekoVPN',
+            _nekoPcAbout,
+            windows.url,
+            label: 'Скачать NekoVPN',
+            recommended: true,
+            extra:
+                '<p class="small">Версия '
+                '${e.convert(windows.tag.substring(1))} · '
+                '${(windows.size / 1048576).round()} МБ</p>'
+                '<p class="small">${e.convert(_stepsPc)}</p>',
+          ),
+          app('FlClash', _flclashMacAbout, _flclash),
+        ];
+
   String section(String id, String title, List<String> apps) =>
       '<details id="$id"${id == 'android' ? ' open' : ''}>'
       '<summary>${e.convert(title)}</summary>${apps.join()}</details>';
@@ -119,14 +157,12 @@ String nekoSitePage(NekoSiteRelease? release) {
     '<p class="lead">Выберите приложение. Подписка одна, подходит ко всем.</p>',
     section('android', 'Android', [
       neko,
-      app('Hiddify', _hiddifyAbout, _hiddify),
       app('FlClash', _flclashAbout, _flclash),
     ]),
-    section('ios', 'iPhone и iPad', [app('Karing', _karingAbout, _karing)]),
-    section('desktop', 'Компьютер: Windows, macOS, Linux', [
-      app('FlClash', _flclashPcAbout, _flclash, recommended: true),
-      app('Hiddify', _hiddifyAbout, _hiddify),
+    section('ios', 'iPhone и iPad', [
+      app('Clash Mi', _clashMiAbout, _clashMi, recommended: true),
     ]),
+    section('desktop', 'Компьютер: Windows, macOS, Linux', desktop),
     _botHint,
     _demoLine,
     _footer,
@@ -174,16 +210,23 @@ const _nekoAbout =
 const _steps =
     'Откройте скачанный файл. Android спросит, можно ли браузеру '
     'устанавливать приложения, — разрешите.';
-const _hiddifyAbout =
-    'Проще всего: обычное приложение. Наши правила маршрутизации не '
-    'применяет.';
+const _nekoPcAbout =
+    'Наше приложение для Windows 10 и 11: включается одной кнопкой, в демо '
+    '10 ГБ в месяц вместо 5.';
+const _stepsPc =
+    'Откройте скачанный файл. Windows предупредит, что издатель неизвестен: '
+    'нажмите «Подробнее» → «Выполнить в любом случае». Установите и '
+    'запустите NekoVPN.';
 const _flclashAbout =
     'Применяет наши правила полностью: звонки, YouTube через VPN, российские '
     'сайты напрямую. С официального сайта, в Google Play его нет.';
 const _flclashPcAbout =
     'Рекомендуем для компьютера: применяет наши правила полностью.';
-const _karingAbout =
-    'Для iPhone и iPad, из App Store. NekoVPN для iPhone пока нет.';
+const _flclashMacAbout =
+    'Для macOS и Linux: применяет наши правила полностью. Есть и для Windows.';
+const _clashMiAbout =
+    'Для iPhone и iPad, бесплатно в App Store. Движок тот же, что у NekoVPN: '
+    'наши правила работают. NekoVPN для iPhone пока нет.';
 const _botHint =
     '<p class="small">Подписку возьмите в боте '
     '<a href="$nekoSiteBot">@neko_vpnbot</a>: команда /sub. Там же кнопка, '
