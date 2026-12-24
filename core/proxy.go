@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 
@@ -191,6 +192,7 @@ func handleChangeProxy(params *ChangeProxyParams) *ChangeProxyResult {
 	if err != nil {
 		return &ChangeProxyResult{Message: err.Error()}
 	}
+	delete(awaitedPicks, params.GroupName)
 	before := selector.Now()
 	if params.ProxyName == "" {
 		selector.ForceSet(params.ProxyName)
@@ -206,9 +208,38 @@ func patchSelectGroup(mapping map[string]string) {
 	selectMu.Lock()
 	defer selectMu.Unlock()
 	proxies := tunnel.AllProxies()
+	awaitedPicks = map[string]string{}
 	for name, selected := range mapping {
 		if selector, ok := adapterAs[outboundgroup.SelectAble](proxies[name]); ok {
+			if fallback, ok := selector.(*outboundgroup.Fallback); ok && !hasMember(fallback, selected) {
+				awaitedPicks[name] = selected
+				continue
+			}
 			selector.ForceSet(selected)
+		}
+	}
+}
+
+// A Fallback held to a name it does not have answers with its first member,
+// alive or dead, for as long as it runs; a Selector and a URLTest do not. So
+// such a pick waits here, for a provider that may still bring the name, while
+// the group goes on looking for a live member.
+var awaitedPicks map[string]string
+
+func hasMember(group *outboundgroup.Fallback, name string) bool {
+	return slices.ContainsFunc(group.Proxies(), func(proxy constant.Proxy) bool {
+		return proxy.Name() == name
+	})
+}
+
+func restoreAwaitedPicks() {
+	selectMu.Lock()
+	defer selectMu.Unlock()
+	proxies := tunnel.AllProxies()
+	for name, selected := range awaitedPicks {
+		if fallback, ok := adapterAs[*outboundgroup.Fallback](proxies[name]); ok && hasMember(fallback, selected) {
+			fallback.ForceSet(selected)
+			delete(awaitedPicks, name)
 		}
 	}
 }
