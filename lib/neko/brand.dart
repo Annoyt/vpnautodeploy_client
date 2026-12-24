@@ -155,8 +155,10 @@ const _updateTextEn =
     'This version of NekoVPN is outdated and may stop connecting. Download '
     'the new one and install it over this one: profiles and settings stay.';
 
-/// An upstream text about the app that names FlClash, naming NekoVPN.
-String nekoBranded(String text) => text.replaceAll('FlClash', 'NekoVPN');
+/// An upstream text about the app that names FlClash, naming NekoVPN. The
+/// core's file keeps its name, FlClashCore.exe.
+String nekoBranded(String text) =>
+    text.replaceAll(RegExp('FlClash(?!Core)'), 'NekoVPN');
 
 String get nekoBasedOnTitle => _isRu ? 'На основе FlClash' : 'Based on FlClash';
 

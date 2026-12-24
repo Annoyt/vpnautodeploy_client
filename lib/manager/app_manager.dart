@@ -4,6 +4,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/system_dns.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/neko/layout.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -120,7 +121,9 @@ class AppEnvManager extends ConsumerWidget {
     if (safeMode) {
       return 'SAFE MODE';
     }
-    if (!globalState.isPre) {
+    // On a computer the ribbon lies over the window's close button, and every
+    // build of ours is a "pre" one.
+    if (!globalState.isPre || nekoDesktop) {
       return null;
     }
     return kDebugMode ? 'DEBUG' : globalState.appEnv.toUpperCase();

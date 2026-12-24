@@ -99,8 +99,8 @@ begin
   Result := Pos(Lowercase(AddBackslash(ExpandConstant('{app}'))), Lowercase(Value)) > 0;
 end;
 
-// The value name is appName, which DISPLAY_NAME follows, and the schemes are
-// protocolSchemes, both in lib/common.
+// The value name is appName, which DISPLAY_NAME follows, and the scheme is
+// nekoScheme, both in lib/common.
 procedure RemoveUserRegistrations;
 var
   Schemes: TArrayOfString;
@@ -113,7 +113,7 @@ begin
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run', '{{DISPLAY_NAME}}');
   end;
 
-  Schemes := ['clash', 'clashmeta', 'nekovpn'];
+  Schemes := ['nekovpn'];
   for i := 0 to GetArrayLength(Schemes)-1 do
   begin
     if RegQueryStringValue(HKCU, 'Software\Classes\' + Schemes[i] + '\shell\open\command', '', Value) and PointsIntoApp(Value) then

@@ -1,4 +1,5 @@
 import 'package:fl_clash/manager/app_manager.dart';
+import 'package:fl_clash/neko/layout.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter/widgets.dart';
@@ -29,6 +30,22 @@ void main() {
 
     expect(find.byKey(const Key('child')), findsOneWidget);
     expect(find.byType(Banner), findsNothing);
+  });
+
+  testWidgets("a test build says so, but not over a window's close button", (
+    tester,
+  ) async {
+    globalState.appEnv = 'pre';
+    addTearDown(() => globalState.appEnv = 'stable');
+    await pump(tester, safeMode: false);
+    expect(find.byType(Banner), findsOneWidget);
+
+    debugNekoDesktop = true;
+    addTearDown(() => debugNekoDesktop = null);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pump(tester, safeMode: false);
+    expect(find.byType(Banner), findsNothing);
+    expect(find.byKey(const Key('child')), findsOneWidget);
   });
 
   testWidgets('a safe mode build is bannered on any channel', (tester) async {

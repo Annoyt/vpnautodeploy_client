@@ -11,6 +11,7 @@ import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/views/dashboard/widgets/card.dart';
+import 'package:fl_clash/views/dashboard/widgets/live_status.dart';
 import 'package:fl_clash/views/dashboard/widgets/profile_detail.dart';
 import 'package:fl_clash/views/profiles/add.dart';
 import 'package:fl_clash/views/profiles/profiles.dart';
@@ -121,9 +122,14 @@ class NekoHomeView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final gap = cardSpacingOf(context, ref.watch(viewModeProvider));
+    final updating = ref.watch(
+      updateDownloadStateProvider.select((download) => download != null),
+    );
     return Scaffold(
       backgroundColor: DashboardColors.of(context).page,
       title: PageLabel.dashboard.label,
+      // The banner about a downloaded update goes away, the update stays.
+      actions: [if (updating) const LiveStatusButton()],
       body: LayoutBuilder(
         builder: (context, constraints) {
           final side = dashboardMobileSideOf(constraints.maxWidth);

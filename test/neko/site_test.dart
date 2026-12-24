@@ -24,9 +24,9 @@ Map<String, Object?> _release(
     for (final abi in abis) _asset(tag, abi),
     if (windows) ...[
       {
-        'name': 'NekoVPN-${tag.substring(1)}-windows-x64.zip',
+        'name': 'NekoVPN-${tag.substring(1)}-windows-arm64-setup.exe',
         'size': 52428800,
-        'browser_download_url': 'https://github.example/$tag/portable.zip',
+        'browser_download_url': 'https://github.example/$tag/arm64.exe',
       },
       {
         'name': 'NekoVPN-${tag.substring(1)}-windows-x64-setup.exe',
@@ -65,7 +65,7 @@ void main() {
       expect(release?.tag, 'v0.9.2-neko.4');
     });
 
-    test('the Windows installer, not the zip beside it', () {
+    test('the Windows installer for x64, not another one beside it', () {
       expect(nekoSiteLatest(_releases)?.windows, isNull);
       final release = nekoSiteLatest([
         _release('v0.9.5-neko.3', windows: true),

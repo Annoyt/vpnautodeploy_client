@@ -5,7 +5,7 @@ import 'package:test/test.dart';
 void main() {
   group('LinuxProtocolRegistrationPlan', () {
     const plan = LinuxProtocolRegistrationPlan(
-      schemes: protocolSchemes,
+      schemes: ['clash', 'clashmeta', 'nekovpn'],
       executable: '/home/me/Apps/FlClash.AppImage',
       applicationsDir: '/home/me/.local/share/applications',
     );

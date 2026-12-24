@@ -18,6 +18,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/routed_probe.dart';
 import 'package:fl_clash/views/dashboard/dashboard.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
+import 'package:fl_clash/views/dashboard/widgets/live_status.dart';
 import 'package:fl_clash/views/profiles/profiles.dart';
 import 'package:fl_clash/views/proxies/proxies.dart';
 import 'package:flutter/widgets.dart';
@@ -133,6 +134,17 @@ void main() {
     final card = tester.getRect(find.byType(NekoConnectCard));
     expect(card.width, lessThan(700));
     expect(card.center.dx, moreOrLessEquals(640, epsilon: 1));
+  });
+
+  testWidgets('a downloaded update waits in the bar', (tester) async {
+    useNekoLayout();
+    final app = NekoTestApp();
+    await app.pump(tester, const DashboardView());
+    expect(find.byType(LiveStatusButton), findsNothing);
+    app.container.read(updateDownloadStateProvider.notifier).value =
+        const UpdateReady('v0.9.5-neko.4', 'the file');
+    await tester.pumpAndSettle();
+    expect(find.byType(LiveStatusButton), findsOneWidget);
   });
 
   testWidgets('the grey button asks for one: add, Telegram, a letter', (

@@ -73,13 +73,13 @@ void main() {
       expect(inno, isNot(contains('com.follow')));
     });
 
-    test('the uninstaller takes back the schemes the app registers', () {
+    test('the uninstaller takes back the scheme the app registers', () {
       final list = RegExp(r"Schemes := \[([^\]]+)\]").firstMatch(inno)!;
       final schemes = [
         for (final m in RegExp("'([a-z]+)'").allMatches(list.group(1)!))
           m.group(1),
       ];
-      expect(schemes, protocolSchemes);
+      expect(schemes, [nekoScheme]);
     });
 
     test('every language of the installer asks about the data', () {

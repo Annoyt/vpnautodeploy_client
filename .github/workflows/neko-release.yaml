@@ -305,7 +305,7 @@ jobs:
         working-directory: core
         env:
           CGO_ENABLED: 0
-        run: go test -count=1 -run Neko .
+        run: go test -count=1 -run 'Neko|ServerFirst|TestHelper' .
 
       - name: Build
         run: |
@@ -315,18 +315,19 @@ jobs:
             day="$(TZ=UTC git show -s --format=%cd --date=format-local:%Y%m%d HEAD)"
             tag="v$base.nightly.$day.$(git rev-parse --short=7 HEAD)"
           fi
-          dart tool/package.dart windows -v ${tag:+--tag "$tag"}
+          dart tool/package.dart windows --targets exe -v ${tag:+--tag "$tag"}
 
-      - name: Collect the installer and the portable zip
+      # The installer only. Unpacked from a zip, the app would run its helper
+      # as a service of the whole computer from a folder any program can write
+      # to; upstream closed that in 0.9.6.
+      - name: Collect the installer
         run: |
           mkdir -p release
-          for form in setup.exe portable.zip; do
-            file="$(find dist -maxdepth 1 -name "*-windows-amd64-$form")"
-            [ -n "$file" ] || { echo "no $form in dist:" >&2; ls -la dist >&2; exit 1; }
-            version="$(basename "$file" "-windows-amd64-$form")"
-            version="${version#FlClash-}"
-            cp "$file" "release/NekoVPN-$version-windows-x64-$form"
-          done
+          file="$(find dist -maxdepth 1 -name '*-windows-amd64-setup.exe')"
+          [ -n "$file" ] || { echo "no setup.exe in dist:" >&2; ls -la dist >&2; exit 1; }
+          version="$(basename "$file" -windows-amd64-setup.exe)"
+          version="${version#FlClash-}"
+          cp "$file" "release/NekoVPN-$version-windows-x64-setup.exe"
           ls -la release
 
       # Before the check: a build that fails it is the one to look into. The
@@ -359,8 +360,11 @@ jobs:
     needs: [toolchain, android, windows]
     runs-on: ubuntu-latest
     steps:
+      # With the submodules: pub get reads plugins/prism_ui.
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       # The notes are written by a Dart script of ours, on upstream's Flutter.
       - name: Setup Flutter
@@ -384,7 +388,7 @@ jobs:
         run: |
           ls -la release
           count="$(find release -type f | wc -l)"
-          [ "$count" -eq 5 ] || { echo "expected 3 APKs, a setup and a zip, got $count" >&2; exit 1; }
+          [ "$count" -eq 4 ] || { echo "expected 3 APKs and a setup, got $count" >&2; exit 1; }
           (cd release && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
 
       # The update dialog lists the items between the changelog markers, so
@@ -407,7 +411,7 @@ jobs:
             echo
             echo 'Компьютер с Windows 10 или 11: `windows-x64-setup.exe`. Файл не подписан,'
             echo 'поэтому Windows покажет предупреждение: «Подробнее», затем «Выполнить в любом случае».'
-            echo '`windows-x64-portable.zip` работает без установки, но сам не обновляется.'
+            echo 'Пока включён NekoVPN, выключите FlClash и другие VPN: прокси Windows у них общий.'
             echo
             echo 'Ставится рядом с FlClash и Hiddify, не заменяя их.'
             echo

@@ -14,8 +14,7 @@ String? nekoUpdateAssetName(String tag, ReleaseOs os, ReleaseArch arch) {
       'NekoVPN-$version-android-armeabi-v7a.apk',
     (ReleaseOs.android, ReleaseArch.amd64) =>
       'NekoVPN-$version-android-x86_64.apk',
-    // The one desktop build so far. Its installer replaces the running app;
-    // the portable zip has no update of its own (isInstalledWindowsBuild).
+    // The one desktop build so far: its installer replaces the running app.
     (ReleaseOs.windows, ReleaseArch.amd64) =>
       'NekoVPN-$version-windows-x64-setup.exe',
     _ => null,
