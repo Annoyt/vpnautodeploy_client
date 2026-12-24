@@ -16,6 +16,7 @@ import 'package:fl_clash/neko/zones.dart';
 import 'package:fl_clash/providers/outbound_ip.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/routed_probe.dart';
+import 'package:fl_clash/ui/ui.dart' show Tooltip;
 import 'package:fl_clash/views/dashboard/dashboard.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/views/dashboard/widgets/live_status.dart';
@@ -62,6 +63,12 @@ const _exitInGermany = RoutedProbeState({
     value: IpInfo(ip: '203.0.113.7', countryCode: 'DE'),
   ),
 });
+
+/// The connect button by its hint. `find.byTooltip` reads the semantics, and
+/// there the button has a label instead of a hint.
+Finder _button(String hint) => find.byWidgetPredicate(
+  (widget) => widget is Tooltip && widget.message == hint,
+);
 
 final _groups = [
   _group('VPN', GroupType.Selector, ['Cascade', 'u1-reality'], 'Cascade'),
@@ -153,7 +160,7 @@ void main() {
     useNekoLayout();
     final app = NekoTestApp(mail: nekoTestMail);
     await app.pump(tester, const NekoHomeView());
-    await tester.tap(find.byTooltip(nekoAddSubscription));
+    await tester.tap(_button(nekoAddSubscription));
     await tester.pumpAndSettle();
     final sheet = find.byType(NekoNeedSubscriptionSheet);
     expect(sheet, findsOneWidget);
@@ -185,7 +192,7 @@ void main() {
     useNekoLayout();
     final app = NekoTestApp();
     await app.pump(tester, const NekoHomeView());
-    await tester.tap(find.byTooltip(nekoAddSubscription));
+    await tester.tap(_button(nekoAddSubscription));
     await tester.pumpAndSettle();
     expect(find.text(nekoRequestTelegram), findsOneWidget);
     expect(find.text(nekoRequestMail), findsNothing);
@@ -217,7 +224,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.profilesAction.updated, [profile.id]);
 
-    await tester.tap(find.byTooltip(l10n.start));
+    await tester.tap(_button(l10n.start));
     await tester.pumpAndSettle();
     expect(app.commonAction.toggles, 1);
   });
@@ -253,7 +260,7 @@ void main() {
     final l10n = currentAppLocalizations;
     expect(find.text(l10n.running), findsOneWidget);
     expect(find.text(getTimeText(3723000)), findsOneWidget);
-    expect(find.byTooltip(l10n.stop), findsOneWidget);
+    expect(_button(l10n.stop), findsOneWidget);
     expect(find.text(nekoCountryName('DE')), findsOneWidget);
     expect(find.text(nekoServer(nekoAuto)), findsOneWidget);
 
@@ -281,7 +288,7 @@ void main() {
     await app.pump(tester, const NekoHomeView());
     final l10n = currentAppLocalizations;
     expect(find.text(l10n.suspended), findsOneWidget);
-    expect(find.byTooltip(l10n.suspended), findsOneWidget);
+    expect(_button(l10n.suspended), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
