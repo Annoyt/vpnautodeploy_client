@@ -7,15 +7,6 @@ import 'package:fl_clash/neko/brand.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 
-/// Texts naming FlClash that the Android app never shows: the desktop
-/// ones, renamed together with the desktop build (docs/PLAN.md).
-const _desktopOnly = {
-  'helperCorruptTip',
-  'coreBlockedByPolicyTip',
-  'coreBlockedBySmartAppControlTip',
-  'updateRestartTip',
-};
-
 /// MITM's texts: shown only with `rsFeature`, off in the dev line we build.
 const _rsLineOnly = {
   'mitmEnableTip',
@@ -54,9 +45,16 @@ void main() {
     expect(repository, 'Annoyt/vpnautodeploy_client');
   });
 
-  test('links use our scheme and leave flclash:// to FlClash', () {
-    expect(protocolSchemes, contains('nekovpn'));
+  test('links use our scheme and leave the rest to FlClash', () {
+    expect(protocolSchemes, contains(nekoScheme));
     expect(protocolSchemes, isNot(contains('flclash')));
+    final registered = [
+      for (final match in RegExp(
+        r'protocol\.register\w+\(([^;]*)\)\)',
+      ).allMatches(File('lib/common/window.dart').readAsStringSync()))
+        match.group(1),
+    ];
+    expect(registered, ['const [nekoScheme]', 'const [nekoScheme]']);
   });
 
   test('fork texts follow the locale and say what was changed', () {
@@ -95,20 +93,36 @@ void main() {
   test('upstream texts about the app name NekoVPN', () {
     expect(nekoBranded('Send a link to FlClash'), 'Send a link to NekoVPN');
     expect(nekoBranded('Ссылка в FlClash'), 'Ссылка в NekoVPN');
+    expect(
+      nekoBranded('Windows blocked FlClashCore.exe; start FlClash again.'),
+      'Windows blocked FlClashCore.exe; start NekoVPN again.',
+    );
   });
 
-  test('the Android app shows no upstream text naming FlClash as is', () {
-    bool android(String key) =>
-        !_desktopOnly.contains(key) && !_rsLineOnly.contains(key);
-    final keys = _textsNamingFlClash().where(android).toList();
-    expect(keys, isNotEmpty);
-    final uses = RegExp('\\.(${keys.join('|')})\\b');
-    final unbranded = [
-      for (final file in _appSources())
-        for (final (index, line) in file.readAsLinesSync().indexed)
-          if (uses.hasMatch(line) && !line.contains('nekoBranded('))
-            '${file.path}:${index + 1}',
+  test('the app shows no upstream text naming FlClash as is', () {
+    final keys = [
+      for (final key in _textsNamingFlClash())
+        if (!_rsLineOnly.contains(key)) key,
     ];
+    expect(keys, contains('updateRestartTip'));
+    final uses = RegExp('[\\w.]+\\.(${keys.join('|')})\\b');
+    final branded = <String>{};
+    final unbranded = <String>[];
+    for (final file in _appSources()) {
+      final source = file.readAsStringSync();
+      for (final use in uses.allMatches(source)) {
+        final call = source.lastIndexOf('nekoBranded(', use.start);
+        final inside =
+            call >= 0 && !source.substring(call, use.start).contains(';');
+        if (inside) {
+          branded.add(use.group(1)!);
+        } else {
+          unbranded.add('${file.path}: ${use.group(0)}');
+        }
+      }
+    }
     expect(unbranded, isEmpty);
+    // Ours stands in for the terms' first paragraph (nekoDisclaimerDesc).
+    expect(branded, {...keys}..remove('disclaimerDesc'));
   });
 }

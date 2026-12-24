@@ -1,4 +1,7 @@
 import 'package:fl_clash/features/form/form.dart';
+import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/neko/layout.dart';
+import 'package:fl_clash/neko/port.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
@@ -132,6 +135,28 @@ void main() {
 
     expect(_fields, findsNWidgets(5));
     expect(container.read(patchClashConfigProvider), before);
+  });
+
+  testWidgets('reset goes back to the port of a first start', (tester) async {
+    Future<int> reset() async {
+      final container = await _openPortForm(tester);
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mixedPort: 4321, port: 4322));
+      await tester.tap(find.text('Reset'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Reset'));
+      await tester.pumpAndSettle();
+      final config = container.read(patchClashConfigProvider);
+      expect(config.port, 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+      return config.mixedPort;
+    }
+
+    expect(await reset(), defaultMixedPort);
+    debugNekoDesktop = true;
+    addTearDown(() => debugNekoDesktop = null);
+    expect(await reset(), nekoDesktopPort);
   });
 
   testWidgets('saving valid ports writes them to the patch config', (

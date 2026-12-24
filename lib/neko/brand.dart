@@ -155,8 +155,10 @@ const _updateTextEn =
     'This version of NekoVPN is outdated and may stop connecting. Download '
     'the new one and install it over this one: profiles and settings stay.';
 
-/// An upstream text about the app that names FlClash, naming NekoVPN.
-String nekoBranded(String text) => text.replaceAll('FlClash', 'NekoVPN');
+/// An upstream text about the app that names FlClash, naming NekoVPN. The
+/// core's file keeps its name, FlClashCore.exe.
+String nekoBranded(String text) =>
+    text.replaceAll(RegExp('FlClash(?!Core)'), 'NekoVPN');
 
 String get nekoBasedOnTitle => _isRu ? 'На основе FlClash' : 'Based on FlClash';
 
@@ -441,6 +443,19 @@ String get nekoBypassApps => _isRu ? 'Приложения без VPN' : 'Apps w
 String get nekoBypassAppsSubtitle => _isRu
     ? 'Сервисы из белых списков РФ идут мимо VPN'
     : 'Services on the Russian white lists go around the VPN';
+
+String get nekoFullTunnel =>
+    _isRu ? 'Все программы через VPN' : 'Every program through the VPN';
+
+String get nekoFullTunnelSubtitle => _isRu
+    ? 'Звонки и игры тоже. Windows один раз спросит разрешение'
+    : 'Calls and games too. Windows asks for permission once';
+
+String get nekoDesktopNote => _isRu
+    ? 'Браузер и Telegram пойдут через VPN сразу. Для звонков и игр включите '
+          '«$nekoFullTunnel» в настройках.'
+    : 'The browser and Telegram go through the VPN at once. For calls and '
+          'games turn on “$nekoFullTunnel” in Settings.';
 
 String get nekoSetByService => _isRu ? 'Задано сервисом' : 'Set by the service';
 

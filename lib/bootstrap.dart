@@ -12,6 +12,8 @@ import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/neko/bypass.dart';
+import 'package:fl_clash/neko/layout.dart';
+import 'package:fl_clash/neko/port.dart';
 import 'package:fl_clash/neko/view_mode.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -94,6 +96,10 @@ class Bootstrap {
     _resetMixedPort = unusableMixedPort(storedConfig?['patchClashConfig']);
     var config = await migration.run();
     if (_resetMixedPort != null) {
+      await preferences.saveConfig(config);
+    }
+    if (storedConfig == null && nekoDesktop) {
+      config = nekoFirstConfig(config);
       await preferences.saveConfig(config);
     }
     _bootDecision = await bootGuard.evaluate(

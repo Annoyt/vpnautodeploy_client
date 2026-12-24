@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:fl_clash/common/release_asset.dart';
+import 'package:fl_clash/neko/update_assets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yaml/yaml.dart';
 
@@ -137,6 +138,8 @@ void main() {
   final ours = _workflow('neko-release.yaml');
   final upstreamSteps = _steps(upstream, 'build');
   final ourSteps = _steps(ours, 'android');
+  final windowsSteps = _steps(ours, 'windows');
+  final releaseSteps = _steps(ours, 'release');
   final ourNames = [for (final step in ourSteps) step['name']];
 
   test('upstream release build is the one ours was compared with', () {
@@ -180,13 +183,136 @@ void main() {
   });
 
   test('the release notes run without the workspace build hooks', () {
-    final notes = _step(ourSteps, 'Release notes')['run'] as String;
+    final notes = _step(releaseSteps, 'Release notes')['run'] as String;
     expect(notes, contains('dart tool/neko/release_notes.dart '));
     expect(
       notes,
       isNot(contains('dart run ')),
       reason: 'dart run builds every hook, and rust_api needs glib',
     );
+  });
+
+  group('the Windows build', () {
+    final names = [for (final step in windowsSteps) step['name']];
+
+    test('reads its toolchain and CA bundle as the Android one does', () {
+      final read = _step(
+        _steps(ours, 'toolchain'),
+        "Toolchain from upstream's build.yaml",
+      );
+      final job = (ours['jobs'] as YamlMap)['windows'] as YamlMap;
+      expect(job['needs'], 'toolchain');
+      for (final key in [
+        'FLUTTER_VERSION',
+        'GO_VERSION',
+        'CA_BUNDLE',
+        'CA_BUNDLE_SHA256',
+      ]) {
+        expect(read['run'], contains('pin $key '), reason: key);
+        expect(
+          (job['env'] as YamlMap)[key],
+          contains('needs.toolchain.outputs.'),
+          reason: key,
+        );
+      }
+      expect(
+        _step(windowsSteps, 'Fetch CA certificates')['run'],
+        _step(upstreamSteps, 'Fetch CA certificates')['run'],
+      );
+    });
+
+    test('is used the way a person uses it, or the job fails', () {
+      const step = 'Install, use and remove it';
+      expect(names.indexOf(step), greaterThan(names.indexOf('Build')));
+      final script = File('tool/neko/windows_smoke.ps1');
+      expect(_step(windowsSteps, step)['run'], script.path);
+      expect(_step(windowsSteps, step)['continue-on-error'], isNull);
+      expect(_step(windowsSteps, step)['if'], isNull);
+      expect(script.readAsStringSync(), contains('windows_smoke_exit.py'));
+      expect(File('tool/neko/windows_smoke_exit.py').existsSync(), isTrue);
+    });
+
+    test("carries the name the app's update asks for", () {
+      expect(
+        _step(windowsSteps, 'Collect the installer')['run'],
+        contains(r'release/NekoVPN-$version-windows-x64-setup.exe'),
+      );
+      const tag = 'v0.9.5-neko.3';
+      expect(
+        nekoUpdateAssetName(tag, ReleaseOs.windows, ReleaseArch.amd64),
+        'NekoVPN-0.9.5-neko.3-windows-x64-setup.exe',
+      );
+    });
+  });
+
+  test("every test of the core's fork code runs on Windows", () {
+    const step = "The core's fork code on Windows";
+    final command = _step(windowsSteps, step)['run'] as String;
+    final run = RegExp("-run '([^']+)'").firstMatch(command)!;
+    final chosen = RegExp(run.group(1)!);
+    final names = [
+      for (final file in Directory('core').listSync().whereType<File>())
+        if (RegExp(r'/neko_\w+_test\.go$').hasMatch(file.path))
+          for (final test in RegExp(
+            r'^func (Test\w+)\(',
+            multiLine: true,
+          ).allMatches(file.readAsStringSync()))
+            test.group(1)!,
+    ];
+    expect(names.length, greaterThan(20));
+    expect(names.where((name) => !chosen.hasMatch(name)), isEmpty);
+  });
+
+  test('a job that resolves packages checks out the ones we carry', () {
+    final pubspec =
+        loadYaml(File('pubspec.yaml').readAsStringSync()) as YamlMap;
+    final modules = File('.gitmodules').readAsStringSync();
+    final theme = (pubspec['dependencies'] as YamlMap)['prism_ui'] as YamlMap;
+    expect(modules, contains('path = ${theme['path']}\n'));
+    var resolving = 0;
+    for (final file in Directory('.github/workflows').listSync()) {
+      final name = file.uri.pathSegments.last;
+      if (!name.startsWith('neko-')) continue;
+      final jobs = _workflow(name)['jobs'] as YamlMap;
+      for (final job in jobs.keys.cast<String>()) {
+        final steps = _steps(_workflow(name), job);
+        if (!steps.any(
+          (step) => '${step['run']}'.contains('flutter pub get'),
+        )) {
+          continue;
+        }
+        resolving++;
+        final checkout = steps.firstWhere(
+          (step) => '${step['uses']}'.startsWith('actions/checkout@'),
+        );
+        expect(
+          (checkout['with'] as YamlMap?)?['submodules'],
+          'recursive',
+          reason: '$name, $job',
+        );
+      }
+    }
+    expect(resolving, 3);
+  });
+
+  test('a release needs both builds and holds all their files', () {
+    final job = (ours['jobs'] as YamlMap)['release'] as YamlMap;
+    expect(job['needs'], ['toolchain', 'android', 'windows']);
+    expect(job['if'], "startsWith(github.ref, 'refs/tags/')");
+    final names = [for (final step in releaseSteps) step['name']];
+    expect(
+      names.indexOf('Checksums'),
+      greaterThan(names.indexOf('Collect the files')),
+    );
+    expect(names.last, 'Draft release');
+  });
+
+  test('Windows goes out as an installer only', () {
+    final build = _step(windowsSteps, 'Build')['run'] as String;
+    expect(build, contains('tool/package.dart windows --targets exe '));
+    expect(_step(releaseSteps, 'Checksums')['run'], contains('-eq 4 ]'));
+    final text = File('.github/workflows/neko-release.yaml').readAsStringSync();
+    expect(text, isNot(contains('portable')));
   });
 
   group('a run by hand off a tag', () {

@@ -10,6 +10,7 @@ import 'package:fl_clash/core/desktop/launch_policy.dart';
 import 'package:fl_clash/core/desktop/model.dart';
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/neko/brand.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -234,7 +235,7 @@ void main() {
 
       expect(
         userFacingErrorMessage(blocked, appLocalizations),
-        appLocalizations.coreBlockedBySmartAppControlTip,
+        nekoBranded(appLocalizations.coreBlockedBySmartAppControlTip),
       );
     });
 
@@ -243,7 +244,7 @@ void main() {
 
       expect(
         userFacingErrorMessage(blocked, appLocalizations),
-        appLocalizations.coreBlockedByPolicyTip(577),
+        nekoBranded(appLocalizations.coreBlockedByPolicyTip(577)),
       );
     });
 

@@ -6,13 +6,17 @@ import 'package:fl_clash/common/release_asset.dart';
 const nekoUpdateChecksumsName = 'SHA256SUMS';
 
 String? nekoUpdateAssetName(String tag, ReleaseOs os, ReleaseArch arch) {
-  if (os != ReleaseOs.android) return null;
-  final abi = switch (arch) {
-    ReleaseArch.arm64 => 'arm64-v8a',
-    ReleaseArch.armv7 => 'armeabi-v7a',
-    ReleaseArch.amd64 => 'x86_64',
-    ReleaseArch.universal => null,
+  final version = releaseVersionOfTag(tag);
+  return switch ((os, arch)) {
+    (ReleaseOs.android, ReleaseArch.arm64) =>
+      'NekoVPN-$version-android-arm64-v8a.apk',
+    (ReleaseOs.android, ReleaseArch.armv7) =>
+      'NekoVPN-$version-android-armeabi-v7a.apk',
+    (ReleaseOs.android, ReleaseArch.amd64) =>
+      'NekoVPN-$version-android-x86_64.apk',
+    // The one desktop build so far: its installer replaces the running app.
+    (ReleaseOs.windows, ReleaseArch.amd64) =>
+      'NekoVPN-$version-windows-x64-setup.exe',
+    _ => null,
   };
-  if (abi == null) return null;
-  return 'NekoVPN-${releaseVersionOfTag(tag)}-android-$abi.apk';
 }

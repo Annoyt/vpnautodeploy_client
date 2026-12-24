@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:prism_ui/common_button.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../helpers/app_paths.dart';
 import '../helpers/test_app.dart';
@@ -66,8 +67,19 @@ Map<String, dynamic> release(String? body) => <String, dynamic>{
   'body': body,
 };
 
-Future<ProviderContainer> pumpApp(WidgetTester tester, {Locale? locale}) async {
-  final container = ProviderContainer();
+class _InstallingAction extends CommonAction {
+  var installs = 0;
+
+  @override
+  Future<void> installUpdate() async => installs++;
+}
+
+Future<ProviderContainer> pumpApp(
+  WidgetTester tester, {
+  Locale? locale,
+  List<Override> overrides = const [],
+}) async {
+  final container = ProviderContainer(overrides: overrides);
   addTearDown(container.dispose);
   globalState.container = container;
   // appSettingProvider is autoDispose; in the app `configProvider` keeps it
@@ -223,8 +235,10 @@ void main() {
 
     bool shows(String text) => find.text(text).evaluate().isNotEmpty;
 
-    Future<ProviderContainer> startUpdate(WidgetTester tester) async {
-      final container = await pumpApp(tester);
+    Future<void> askForUpdate(
+      WidgetTester tester,
+      ProviderContainer container,
+    ) async {
       final shown = container
           .read(commonActionProvider.notifier)
           .checkUpdateResultHandle(data: release(_bulletsOnly), isUser: true);
@@ -232,6 +246,11 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, 'Update'));
       await tester.pump();
       await shown;
+    }
+
+    Future<ProviderContainer> startUpdate(WidgetTester tester) async {
+      final container = await pumpApp(tester);
+      await askForUpdate(tester, container);
       return container;
     }
 
@@ -316,6 +335,38 @@ void main() {
       );
       expect(container.read(updateDownloadStateProvider), isNull);
       expect(File(ready.path).existsSync(), isFalse);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('asked again with the file here, installs it', (tester) async {
+      var fetched = 0;
+      request.releaseDio.httpClientAdapter = _ReleaseAdapter(
+        sums: '$digest  $asset\n',
+        asset: () {
+          fetched++;
+          return ResponseBody.fromBytes(package, 200);
+        },
+      );
+      final action = _InstallingAction();
+      final container = await pumpApp(
+        tester,
+        overrides: [commonActionProvider.overrideWith(() => action)],
+      );
+      container.read(updateDownloadStateProvider.notifier).value =
+          const UpdateReady('v0.8.95', 'an earlier release');
+
+      await askForUpdate(tester, container);
+      bool ready() => switch (container.read(updateDownloadStateProvider)) {
+        UpdateReady(:final tag) => tag == 'v0.8.96',
+        _ => false,
+      };
+      await settleUntil(tester, ready);
+      expect(ready(), isTrue);
+      expect((fetched, action.installs), (1, 0));
+      await tester.pump(const Duration(seconds: 10));
+
+      await askForUpdate(tester, container);
+      expect((fetched, action.installs), (1, 1));
       await tester.pump(const Duration(seconds: 10));
     });
 

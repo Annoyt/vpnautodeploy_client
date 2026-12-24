@@ -4,6 +4,7 @@ import 'package:fl_clash/common/network_error.dart';
 import 'package:fl_clash/core/desktop/launch_policy.dart';
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/neko/brand.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
@@ -134,11 +135,11 @@ String? coreLaunchBlockedMessage(
   if (!isPolicyBlockedLaunch(error)) {
     return null;
   }
-  return switch (smartAppControlStateReader()) {
+  return nekoBranded(switch (smartAppControlStateReader()) {
     SmartAppControlState.on || SmartAppControlState.evaluation =>
       appLocalizations.coreBlockedBySmartAppControlTip,
     _ => appLocalizations.coreBlockedByPolicyTip(launchOsError(error)!),
-  };
+  });
 }
 
 String userFacingErrorMessage(Object error, AppLocalizations appLocalizations) {

@@ -40,6 +40,7 @@ func init() {
 		}
 	}
 	executor.DefaultProviderLoadedHook = func(providerName string) {
+		restoreAwaitedPicks()
 		scheduleReclaimOwnership()
 		scheduleLoadMemoryRelease()
 		sendMessage(LoadedMessage, providerName)

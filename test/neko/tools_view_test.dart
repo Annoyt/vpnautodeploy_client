@@ -59,6 +59,8 @@ void main() {
       nekoAdvancedMode,
     ], findsOneWidget);
     _expectTexts([
+      nekoFullTunnel,
+      l10n.autoLaunch,
       nekoNetstatSection,
       nekoSosTitle,
       nekoNetworkMemoryTitle,
@@ -90,6 +92,50 @@ void main() {
       l10n.disclaimer,
     ], findsOneWidget);
     _expectTexts([nekoSosTitle, l10n.accessControl], findsNothing);
+  });
+
+  testWidgets('on a computer: its own switches and no phone settings', (
+    tester,
+  ) async {
+    useNekoDesktop();
+    final app = NekoTestApp(advanced: true);
+    await app.pump(tester, const ToolsView(), size: const Size(900, 3600));
+    final l10n = currentAppLocalizations;
+    _expectTexts([
+      nekoBasicSection,
+      nekoFullTunnel,
+      nekoFullTunnelSubtitle,
+      l10n.autoLaunch,
+      l10n.autoRun,
+      l10n.autoCheckUpdate,
+      nekoAdvancedMode,
+      l10n.general,
+      l10n.backupAndRestore,
+    ], findsOneWidget);
+    _expectTexts([
+      nekoBypassApps,
+      l10n.showNotificationStopAction,
+      nekoNetstatSection,
+      nekoNetworkMemoryTitle,
+      nekoMultipathTitle,
+      nekoGatewayTitle,
+    ], findsNothing);
+  });
+
+  testWidgets('on a computer «every program» is the TUN switch', (
+    tester,
+  ) async {
+    useNekoDesktop();
+    final app = NekoTestApp();
+    await app.pump(tester, const ToolsView());
+    bool tun() => app.container.read(patchClashConfigProvider).tun.enable;
+    expect(tun(), isFalse);
+    await tester.tap(find.text(nekoFullTunnel));
+    await tester.pumpAndSettle();
+    expect(tun(), isTrue);
+    await tester.tap(find.text(nekoFullTunnel));
+    await tester.pumpAndSettle();
+    expect(tun(), isFalse);
   });
 
   testWidgets('the switch keeps the view and brings back the tabs', (

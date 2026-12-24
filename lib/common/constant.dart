@@ -18,8 +18,13 @@ const packageName = 'com.follow.clash';
 final unixSocketPath = '/tmp/FlClashSocket_${Random().nextInt(10000)}.sock';
 final windowsPipeName = '\\\\.\\pipe\\FlClashCore_${_randomPipeId()}';
 const helperPort = 47890;
+
+/// The Windows service's own name (services/helper, SERVICE_NAME). Not the
+/// file's, [appHelperService]: under FlClash's name, installing either app
+/// would replace the other's helper.
+const helperServiceName = 'NekoVPNHelperService';
 const helperPortKey =
-    'SYSTEM\\CurrentControlSet\\Services\\$appHelperService\\Runtime';
+    'SYSTEM\\CurrentControlSet\\Services\\$helperServiceName\\Runtime';
 const helperPortValue = 'Port';
 const helperSocketPath = '/run/flclash/helper.sock';
 const helperUnitPath = '/etc/systemd/system/flclash-helper.service';

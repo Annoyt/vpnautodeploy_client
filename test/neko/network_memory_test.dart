@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:fl_clash/core/controller.dart';
+import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/neko/network_memory.dart';
@@ -10,6 +12,7 @@ import 'package:fl_clash/neko/quota.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../helpers/app_paths.dart';
 
@@ -69,6 +72,16 @@ class _FakeProxies extends ProxiesAction {
   @override
   Future<void> updateGroups() async => calls.add('refresh');
 }
+
+class _FakeProfiles extends ProfilesAction {
+  static final calls = <String>[];
+
+  @override
+  void setSelection(int profileId, String groupName, String proxyName) =>
+      calls.add('$profileId $groupName "$proxyName"');
+}
+
+class _MockCore extends Mock implements CoreHandlerInterface {}
 
 Group _group(
   String name,
@@ -215,6 +228,7 @@ void main() {
 
   group('the runner', () {
     late List<Group> groups;
+    late Map<String, String> picks;
     late List<String> calls;
     late int? profileId;
 
@@ -225,10 +239,13 @@ void main() {
         delays: () => {
           _url: {'hy2': 80, 'reality': 60},
         },
+        picks: () => picks,
         changeProxy: (group, proxy) async {
           calls.add('pin $group $proxy');
+          picks[group] = proxy;
           groups = [_group(group, GroupType.Fallback, proxy)];
         },
+        release: (group) async => calls.add('release $group'),
         testGroups: (tested) async =>
             calls.add('test ${tested.map((g) => g.name).join(',')}'),
         refreshGroups: () async => calls.add('refresh'),
@@ -237,6 +254,7 @@ void main() {
 
     setUp(() {
       groups = [_group('Cascade', GroupType.Fallback, 'reality')];
+      picks = {};
       calls = [];
       profileId = 7;
     });
@@ -244,8 +262,24 @@ void main() {
     test('a known network starts on what worked there', () async {
       await NekoNetworkMemory.remember(7, 'wifi:Home', {'Cascade': 'hy2'});
       await runner().arrive('wifi:Home');
-      expect(calls, ['pin Cascade hy2', 'test Cascade', 'refresh']);
+      expect(calls, [
+        'pin Cascade hy2',
+        'test Cascade',
+        'release Cascade',
+        'refresh',
+      ]);
       expect(await NekoNetworkMemory.of(7, 'wifi:Home'), {'Cascade': 'hy2'});
+    });
+
+    test('a pick an older version kept is let go as well', () async {
+      groups = [
+        _group('VPN', GroupType.Selector, 'Cascade'),
+        _group('Cascade', GroupType.Fallback, 'hy2'),
+        _group('Calls', GroupType.Fallback, 'hy2'),
+      ];
+      picks = {'VPN': 'Cascade', 'Cascade': 'hy2', 'Calls': ''};
+      await runner().arrive('mobile');
+      expect(calls, ['test Cascade,Calls', 'release Cascade', 'refresh']);
     });
 
     test('a new network is tested and remembered', () async {
@@ -332,6 +366,33 @@ void main() {
         'refresh',
       ]);
       expect(await hooks.profileId(), isNull);
+    });
+
+    test('a released group is free in the profile and in the core', () async {
+      final held = profile.copyWith(selectedMap: {'Cascade': 'hy2'});
+      const free = ChangeProxyParams(groupName: 'Cascade', proxyName: '');
+      final core = _MockCore();
+      when(
+        () => core.changeProxy(free),
+      ).thenAnswer((_) async => const ChangeProxyResult(changed: true));
+      final container = ProviderContainer(
+        overrides: [
+          currentProfileProvider.overrideWithValue(held),
+          coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+          profilesActionProvider.overrideWith(_FakeProfiles.new),
+        ],
+      );
+      addTearDown(container.dispose);
+      final hooks = nekoNetworkMemoryHooks(container.read);
+      expect(hooks.picks(), {'Cascade': 'hy2'});
+
+      await hooks.release('Cascade');
+
+      expect(_FakeProfiles.calls, ['${held.id} Cascade ""']);
+      verify(() => core.changeProxy(free)).called(1);
+      // A call over the old server goes on.
+      verifyNever(core.closeConnections);
+      verifyNever(core.resetConnections);
     });
 
     test('the current network, also when the device lists nothing', () async {

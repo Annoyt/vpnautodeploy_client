@@ -6,6 +6,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/features.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/neko/brand.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -695,7 +696,8 @@ String _progressText(UpdateDownloading download) {
 }
 
 String _readyTip(AppLocalizations appLocalizations) => system.isDesktop
-    ? '${appLocalizations.updateReadyTip}\n${appLocalizations.updateRestartTip}'
+    ? '${appLocalizations.updateReadyTip}\n'
+          '${nekoBranded(appLocalizations.updateRestartTip)}'
     : appLocalizations.updateReadyTip;
 
 /// An action the card asks about in place before it runs.

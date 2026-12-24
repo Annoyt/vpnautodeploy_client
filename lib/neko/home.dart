@@ -11,6 +11,7 @@ import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/views/dashboard/widgets/card.dart';
+import 'package:fl_clash/views/dashboard/widgets/live_status.dart';
 import 'package:fl_clash/views/dashboard/widgets/profile_detail.dart';
 import 'package:fl_clash/views/profiles/add.dart';
 import 'package:fl_clash/views/profiles/profiles.dart';
@@ -19,6 +20,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'brand.dart';
+import 'layout.dart';
 import 'links.dart';
 import 'quota.dart';
 import 'quota_view.dart';
@@ -120,9 +122,14 @@ class NekoHomeView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final gap = cardSpacingOf(context, ref.watch(viewModeProvider));
+    final updating = ref.watch(
+      updateDownloadStateProvider.select((download) => download != null),
+    );
     return Scaffold(
       backgroundColor: DashboardColors.of(context).page,
       title: PageLabel.dashboard.label,
+      // The banner about a downloaded update goes away, the update stays.
+      actions: [if (updating) const LiveStatusButton()],
       body: LayoutBuilder(
         builder: (context, constraints) {
           final side = dashboardMobileSideOf(constraints.maxWidth);
@@ -423,11 +430,15 @@ class _ConnectButton extends ConsumerWidget {
         : running
         ? appLocalizations.stop
         : appLocalizations.start;
-    return Tooltip(
-      message: label,
-      child: Semantics(
-        button: true,
-        label: label,
+    // A node of its own: merged into the card's, a screen reader had one
+    // button for the whole card.
+    return Semantics(
+      container: true,
+      button: true,
+      label: label,
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
         child: ElasticPress(
           child: PressSurface(
             fill: fill,
@@ -539,7 +550,8 @@ class _NekoExitCardState extends ConsumerState<NekoExitCard> {
           Row(
             children: [
               Expanded(
-                child: Text(
+                // Windows has no flags of its own.
+                child: EmojiText(
                   lines.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -631,8 +643,8 @@ class _Speed extends StatelessWidget {
   }
 }
 
-/// Shown while there is no subscription: paste the link, scan its code, or
-/// ask the bot for one.
+/// Shown while there is no subscription: paste the link, scan its code
+/// (a phone), or ask the bot for one.
 class NekoAddCard extends ConsumerWidget {
   const NekoAddCard({super.key});
 
@@ -662,19 +674,24 @@ class NekoAddCard extends ConsumerWidget {
             label: nekoPasteLink,
             onPressed: () => nekoPasteSubscription(context, ref),
           ),
-          TonalButton(
-            size: TonalButtonSize.bar,
-            glyph: AppGlyphs.qrCode,
-            label: nekoScanQr,
-            onPressed: () => AddProfileMenu.scan(context, ref),
-          ),
+          // A computer has no camera to point: there the scan reads a file.
+          if (!nekoDesktop)
+            TonalButton(
+              size: TonalButtonSize.bar,
+              glyph: AppGlyphs.qrCode,
+              label: nekoScanQr,
+              onPressed: () => AddProfileMenu.scan(context, ref),
+            ),
           TonalButton(
             size: TonalButtonSize.bar,
             glyph: AppGlyphs.send,
             label: nekoOpenBot,
             onPressed: () => nekoOpen(ref, Uri.parse(nekoBotAppUrl)),
           ),
-          Text(nekoVpnPromptNote, style: DashboardText.label(context)),
+          Text(
+            nekoDesktop ? nekoDesktopNote : nekoVpnPromptNote,
+            style: DashboardText.label(context),
+          ),
         ],
       ),
     );

@@ -7,6 +7,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/system_dns.dart';
 import 'package:fl_clash/core/desktop/helper_client.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/neko/brand.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
@@ -355,7 +356,7 @@ Future<AuthorizeCode> registerHelperService(
         logLevel: LogLevel.warning,
       );
       dialogs.showBanner(
-        currentAppLocalizations.helperCorruptTip,
+        nekoBranded(currentAppLocalizations.helperCorruptTip),
         level: BannerLevel.error,
       );
       return AuthorizeCode.error;

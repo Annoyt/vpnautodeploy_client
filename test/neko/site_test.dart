@@ -15,12 +15,25 @@ Map<String, Object?> _release(
   String tag, {
   bool draft = false,
   List<String> abis = nekoSiteAbis,
+  bool windows = false,
 }) => {
   'tag_name': tag,
   'draft': draft,
   'prerelease': true,
   'assets': [
     for (final abi in abis) _asset(tag, abi),
+    if (windows) ...[
+      {
+        'name': 'NekoVPN-${tag.substring(1)}-windows-arm64-setup.exe',
+        'size': 52428800,
+        'browser_download_url': 'https://github.example/$tag/arm64.exe',
+      },
+      {
+        'name': 'NekoVPN-${tag.substring(1)}-windows-x64-setup.exe',
+        'size': 41943040,
+        'browser_download_url': 'https://github.example/$tag/setup.exe',
+      },
+    ],
     {'name': 'SHA256SUMS', 'browser_download_url': 'x'},
   ],
 };
@@ -50,6 +63,28 @@ void main() {
         _release('v0.9.2-neko.4'),
       ]);
       expect(release?.tag, 'v0.9.2-neko.4');
+    });
+
+    test('the Windows installer for x64, not another one beside it', () {
+      expect(nekoSiteLatest(_releases)?.windows, isNull);
+      final release = nekoSiteLatest([
+        _release('v0.9.5-neko.3', windows: true),
+        ..._releases,
+      ])!;
+      expect(release.windows, (
+        tag: 'v0.9.5-neko.3',
+        url: 'https://github.example/v0.9.5-neko.3/setup.exe',
+        size: 41943040,
+      ));
+    });
+
+    test('a phone-only release keeps the older installer', () {
+      final release = nekoSiteLatest([
+        _release('v0.9.5-neko.4'),
+        _release('v0.9.5-neko.3', windows: true),
+      ])!;
+      expect(release.tag, 'v0.9.5-neko.4');
+      expect(release.windows?.tag, 'v0.9.5-neko.3');
     });
 
     test('junk assets are passed over', () {
@@ -98,15 +133,41 @@ void main() {
       }
       expect(page, contains('Демо в NekoVPN — 10 ГБ в месяц'));
       for (final link in [
-        'https://hiddify.com/',
         'https://chen08209.github.io/FlClash/#download',
-        'https://karing.app/',
+        'https://apps.apple.com/ru/app/clash-mi/id6744321968',
         nekoSiteBot,
         nekoSiteSource,
       ]) {
         expect(page, contains(link));
       }
       expect(page, contains(nekoSiteScript));
+      // Clash apps only, as on the bot's page.
+      expect(page, isNot(contains('hiddify')));
+      expect(page, isNot(contains('karing')));
+      // No release has the installer: the computer keeps FlClash alone.
+      expect(page, contains('Рекомендуем для компьютера'));
+    });
+
+    test('NekoVPN leads on a computer once a release has the installer', () {
+      final page = nekoSitePage(
+        nekoSiteLatest([
+          _release('v0.9.5-neko.3', windows: true),
+          ..._releases,
+        ]),
+      );
+      final desktop = page.split('<details id="desktop">').last;
+      expect(
+        desktop,
+        contains('href="https://github.example/v0.9.5-neko.3/setup.exe"'),
+      );
+      expect(desktop, contains('Версия 0.9.5-neko.3 · 40 МБ'));
+      expect(desktop, contains('«Подробнее» → «Выполнить в любом случае»'));
+      expect(
+        desktop.indexOf('<h3>NekoVPN'),
+        lessThan(desktop.indexOf('<h3>FlClash')),
+      );
+      expect(desktop, contains('Для macOS и Linux'));
+      expect(desktop, isNot(contains('Рекомендуем для компьютера')));
     });
 
     test('without a release, the release list', () {
@@ -119,6 +180,7 @@ void main() {
       final page = nekoSitePage((
         tag: 'v0.9.2-neko.4',
         apks: {'arm64-v8a': (url: 'https://x/a.apk?a=1&b=<2>"', size: 1)},
+        windows: null,
       ));
       expect(
         page,

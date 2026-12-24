@@ -282,7 +282,15 @@ class CommonAction extends _$CommonAction {
 
   Future<void> _downloadUpdate(String tag, String name) async {
     final download = ref.read(updateDownloadStateProvider.notifier);
-    if (download.value != null) return;
+    switch (download.value) {
+      // Asked again with the file here: whoever missed the banner that
+      // installs it presses "Update" once more.
+      case UpdateReady(tag: final ready) when ready == tag:
+        return installUpdate();
+      case UpdateDownloading():
+        return;
+      case UpdateReady() || null:
+    }
     final cancelToken = CancelToken();
     _updateCancelToken = cancelToken;
     download.value = UpdateDownloading(tag);

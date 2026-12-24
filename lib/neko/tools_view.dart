@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'brand.dart';
 import 'gateway_view.dart';
+import 'layout.dart';
 import 'multipath.dart';
 import 'netstat_view.dart';
 import 'network_memory_manager.dart';
@@ -25,7 +26,7 @@ List<Widget> nekoSettingsSections({
   required List<Widget> expert,
 }) {
   return [
-    if (advanced)
+    if (advanced && !nekoDesktop)
       generateSection(
         title: nekoNetstatSection,
         items: const [NekoNetstatItem()],
@@ -33,7 +34,14 @@ List<Widget> nekoSettingsSections({
       ),
     generateSection(
       title: nekoBasicSection,
-      items: [...basic, const NekoBypassAppsItem(), ..._startupItems()],
+      items: [
+        ...basic,
+        if (nekoDesktop)
+          const NekoFullTunnelItem()
+        else
+          const NekoBypassAppsItem(),
+        ..._startupItems(),
+      ],
     ),
     generateSection(title: nekoHelpSection, items: const [NekoAboutItem()]),
     generateSection(
@@ -41,14 +49,15 @@ List<Widget> nekoSettingsSections({
       items: const [NekoAdvancedModeItem()],
     ),
     if (advanced) ...[
-      generateSection(
-        items: const [
-          NekoNetworkMemoryItem(),
-          NekoMultipathItem(),
-          NekoGatewayItem(),
-        ],
-        footer: nekoMultipathFooter,
-      ),
+      if (!nekoDesktop)
+        generateSection(
+          items: const [
+            NekoNetworkMemoryItem(),
+            NekoMultipathItem(),
+            NekoGatewayItem(),
+          ],
+          footer: nekoMultipathFooter,
+        ),
       ...expert,
     ],
   ];
@@ -69,6 +78,12 @@ ConfigToggleItem _appToggle({
 }
 
 List<Widget> _startupItems() => [
+  if (nekoDesktop)
+    _appToggle(
+      title: (l) => l.autoLaunch,
+      select: (state) => state.autoLaunch,
+      update: (state, value) => state.copyWith(autoLaunch: value),
+    ),
   _appToggle(
     title: (l) => l.autoRun,
     select: (state) => state.autoRun,
@@ -79,12 +94,37 @@ List<Widget> _startupItems() => [
     select: (state) => state.autoCheckUpdate,
     update: (state, value) => state.copyWith(autoCheckUpdate: value),
   ),
-  _appToggle(
-    title: (l) => l.showNotificationStopAction,
-    select: (state) => state.showNotificationStopAction,
-    update: (state, value) => state.copyWith(showNotificationStopAction: value),
-  ),
+  if (!nekoDesktop)
+    _appToggle(
+      title: (l) => l.showNotificationStopAction,
+      select: (state) => state.showNotificationStopAction,
+      update: (state, value) =>
+          state.copyWith(showNotificationStopAction: value),
+    ),
 ];
+
+/// Upstream's TUN switch by what it does. Off, Windows hands its programs
+/// the proxy, and calls and games, which do not ask for one, go around the
+/// VPN; on, everything goes through. Turning it on installs the helper
+/// service, which Windows asks about once.
+class NekoFullTunnelItem extends ConsumerWidget {
+  const NekoFullTunnelItem({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ListItem.toggle(
+      leading: const GlyphIcon(AppGlyphs.vpn),
+      title: Text(nekoFullTunnel),
+      subtitle: Text(nekoFullTunnelSubtitle),
+      value: ref.watch(
+        patchClashConfigProvider.select((state) => state.tun.enable),
+      ),
+      onChanged: (enabled) => ref
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith.tun(enable: enabled)),
+    );
+  }
+}
 
 /// Upstream's access control, named for what NekoVPN keeps there: the apps
 /// of the white lists, which go around the VPN.

@@ -32,7 +32,7 @@ void main() {
     test('names the Windows installer only for an installed build', () {
       expect(
         nameOn(Abi.windowsX64, replaceable: true),
-        'FlClash-0.9.4-windows-amd64-setup.exe',
+        'NekoVPN-0.9.4-windows-x64-setup.exe',
       );
       expect(
         nameOn(Abi.windowsArm64, replaceable: true),
