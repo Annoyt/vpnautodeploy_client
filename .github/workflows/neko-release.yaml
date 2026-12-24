@@ -305,7 +305,7 @@ jobs:
         working-directory: core
         env:
           CGO_ENABLED: 0
-        run: go test -count=1 -run 'Neko|ServerFirst|TestHelper' .
+        run: go test -count=1 -run 'Neko|ServerFirst|TestHelper|Gateway' .
 
       - name: Build
         run: |
