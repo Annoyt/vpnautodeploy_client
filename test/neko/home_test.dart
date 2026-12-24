@@ -222,6 +222,20 @@ void main() {
     expect(app.commonAction.toggles, 1);
   });
 
+  testWidgets('a screen reader has the connect button apart from its card', (
+    tester,
+  ) async {
+    useNekoLayout();
+    final semantics = tester.ensureSemantics();
+    await NekoTestApp(
+      profiles: [_ours()],
+      plan: _demo,
+    ).pump(tester, const NekoHomeView());
+    final button = find.bySemanticsLabel(currentAppLocalizations.start);
+    expect(tester.getSemantics(button).rect.size, const Size.square(88));
+    semantics.dispose();
+  });
+
   testWidgets('running: the country, the time and the top speeds', (
     tester,
   ) async {

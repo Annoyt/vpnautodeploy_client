@@ -107,6 +107,15 @@ Map<String, String> nekoPicksToRestore(
   return restore;
 }
 
+/// The groups held to a saved pick: ours for this arrival, or one an older
+/// version never let go.
+List<String> nekoHeldGroups(List<Group> groups, Map<String, String> picks) => [
+  for (final group in groups)
+    if (group.type == GroupType.Fallback &&
+        (picks[group.name] ?? '').isNotEmpty)
+      group.name,
+];
+
 /// The groups re-tested on arrival: every automatic one.
 List<Group> nekoAutoGroups(List<Group> groups) => [
   for (final group in groups)

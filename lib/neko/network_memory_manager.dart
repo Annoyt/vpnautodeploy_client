@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -21,7 +23,9 @@ class NekoNetworkMemoryHooks {
     required this.profileId,
     required this.groups,
     required this.delays,
+    required this.picks,
     required this.changeProxy,
+    required this.release,
     required this.testGroups,
     required this.refreshGroups,
   });
@@ -30,15 +34,21 @@ class NekoNetworkMemoryHooks {
   final Future<int?> Function() profileId;
   final List<Group> Function() groups;
   final DelayMap Function() delays;
+
+  /// The picks saved with the profile, by group.
+  final Map<String, String> Function() picks;
   final Future<void> Function(String group, String proxy) changeProxy;
+
+  /// Lets a group choose for itself again.
+  final Future<void> Function(String group) release;
   final Future<void> Function(List<Group> groups) testGroups;
   final Future<void> Function() refreshGroups;
 }
 
 /// On arrival in a network: the fallback groups go back to what worked
-/// there, every automatic group is tested at once, and what then runs alive
-/// is remembered. While the phone stays, what runs alive is remembered
-/// again from time to time.
+/// there, every automatic group is tested at once, then they choose for
+/// themselves again, and what runs alive is remembered. While the phone
+/// stays, what runs alive is remembered again from time to time.
 class NekoNetworkMemoryRunner {
   NekoNetworkMemoryRunner(this.hooks);
 
@@ -62,6 +72,12 @@ class NekoNetworkMemoryRunner {
         await hooks.changeProxy(group, proxy);
       }
       await hooks.testGroups(nekoAutoGroups(hooks.groups()));
+      // A pick only bridges the wait for the tests. Kept, it would hold the
+      // group on that server for as long as it answers, whatever order the
+      // bot sends, and «hy2 → Cascade» on Cascade with hy2 back alive.
+      for (final group in nekoHeldGroups(hooks.groups(), hooks.picks())) {
+        await hooks.release(group);
+      }
       await hooks.refreshGroups();
       await _remember(profileId, network);
     } finally {
@@ -103,13 +119,33 @@ NekoNetworkMemoryHooks nekoNetworkMemoryHooks(NekoRead read) {
     profileId: () => nekoOurProfileId(read),
     groups: () => read(groupsProvider),
     delays: () => read(delayDataSourceProvider),
+    picks: () => read(currentProfileProvider)?.selectedMap ?? const {},
     changeProxy: (group, proxy) => read(
       proxiesActionProvider.notifier,
     ).changeProxy(groupName: group, proxyName: proxy),
+    release: (group) => _release(read, group),
     testGroups: (groups) =>
         read(proxiesActionProvider.notifier).delayTestGroups(groups),
     refreshGroups: () => read(proxiesActionProvider.notifier).updateGroups(),
   );
+}
+
+/// Not the action's changeProxy: that one drops every connection, a call
+/// included, and the server they run on is alive.
+Future<void> _release(NekoRead read, String group) async {
+  final profile = read(currentProfileProvider);
+  if (profile == null) return;
+  read(profilesActionProvider.notifier).setSelection(profile.id, group, '');
+  try {
+    await read(
+      coreHandlerProvider,
+    ).changeProxy(ChangeProxyParams(groupName: group, proxyName: ''));
+  } catch (error) {
+    commonPrint.log(
+      'network memory: $group not released: $error',
+      logLevel: coreFailureLogLevel(error),
+    );
+  }
 }
 
 /// The network the phone is on now, by [nekoNetworkKey].

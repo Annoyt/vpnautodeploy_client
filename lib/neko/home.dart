@@ -430,11 +430,15 @@ class _ConnectButton extends ConsumerWidget {
         : running
         ? appLocalizations.stop
         : appLocalizations.start;
-    return Tooltip(
-      message: label,
-      child: Semantics(
-        button: true,
-        label: label,
+    // A node of its own: merged into the card's, a screen reader had one
+    // button for the whole card.
+    return Semantics(
+      container: true,
+      button: true,
+      label: label,
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
         child: ElasticPress(
           child: PressSurface(
             fill: fill,
@@ -546,7 +550,8 @@ class _NekoExitCardState extends ConsumerState<NekoExitCard> {
           Row(
             children: [
               Expanded(
-                child: Text(
+                // Windows has no flags of its own.
+                child: EmojiText(
                   lines.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
