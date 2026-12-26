@@ -37,4 +37,3 @@ the FlClash authors.*
 - Наш релизный конвейер — `.github/workflows/neko-release.yaml`; проверки
   апстрима (`build.yaml`) работают как есть.
 - План клиента, контракт с сервером и задачи — [docs/PLAN.md](docs/PLAN.md).
-  Серверная часть: [Annoyt/VPNautodeploy](https://github.com/Annoyt/VPNautodeploy).
