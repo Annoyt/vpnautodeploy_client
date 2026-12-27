@@ -20,13 +20,10 @@ import 'neko_ui.dart';
 const _channel = MethodChannel('$packageName/neko_phone_close');
 
 class _Battery extends BatteryOptimizationIgnored {
-  _Battery({this.unrestricted = false});
-
-  final bool unrestricted;
   var requests = 0;
 
   @override
-  Stream<bool> build() => Stream.value(unrestricted);
+  Stream<bool> build() => Stream.value(false);
 
   @override
   Future<void> request() async {
