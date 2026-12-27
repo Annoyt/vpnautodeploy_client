@@ -470,7 +470,7 @@ String nekoCannotOpen(String target) =>
     _isRu ? 'Не получилось открыть: $target' : 'Could not open $target';
 
 String get nekoPhoneCloseTitle =>
-    _isRu ? 'Телефон закрыл NekoVPN' : 'The phone closed NekoVPN';
+    _isRu ? 'Почему пропал VPN' : 'Why the VPN went off';
 
 /// Buttons of MIUI and HyperOS go by the names they have there.
 String nekoPhoneCloseText(String time, {String? day, required bool swiped}) {
