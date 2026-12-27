@@ -1,0 +1,190 @@
+import 'dart:async';
+
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/neko/brand.dart';
+import 'package:fl_clash/neko/phone_close.dart';
+import 'package:fl_clash/neko/phone_close_view.dart';
+import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
+
+import '../helpers/glyph_finders.dart';
+import 'neko_ui.dart';
+
+const _channel = MethodChannel('$packageName/neko_phone_close');
+
+class _Battery extends BatteryOptimizationIgnored {
+  _Battery({this.unrestricted = false});
+
+  final bool unrestricted;
+  var requests = 0;
+
+  @override
+  Stream<bool> build() => Stream.value(unrestricted);
+
+  @override
+  Future<void> request() async {
+    requests++;
+    state = const AsyncData(true);
+  }
+}
+
+Future<void> _pumpApp(WidgetTester tester, {_Battery? battery}) {
+  final app = NekoTestApp(
+    overrides: [
+      batteryOptimizationIgnoredProvider.overrideWith(
+        () => battery ?? _Battery(),
+      ),
+    ],
+  );
+  return app.pump(tester, const SizedBox.shrink());
+}
+
+Future<void> _pumpSheet(
+  WidgetTester tester, {
+  DateTime? at,
+  bool swiped = false,
+  _Battery? battery,
+  Future<void> Function()? turnOff,
+}) async {
+  await _pumpApp(tester, battery: battery);
+  unawaited(
+    showSheet<void>(
+      context: globalState.navigatorKey.currentContext!,
+      builder: (_) => NekoPhoneCloseSheet(
+        close: NekoPhoneClose(at: at ?? DateTime.now(), swiped: swiped),
+        turnOff: turnOff ?? () async {},
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  test('what happened, in both languages', () {
+    expect(
+      Intl.withLocale('ru', () => nekoPhoneCloseText('14:05', swiped: false)),
+      'В 14:05 кнопка «Очистить все» (×) в недавних приложениях закрыла '
+      'NekoVPN, и VPN отключился.',
+    );
+    expect(
+      Intl.withLocale(
+        'ru',
+        () => nekoPhoneCloseText('14:05', day: '26.12', swiped: true),
+      ),
+      '26.12 в 14:05 карточку NekoVPN смахнули из недавних приложений, и VPN '
+      'отключился.',
+    );
+    expect(
+      Intl.withLocale(
+        'en',
+        () => nekoPhoneCloseText('14:05', day: '26.12', swiped: false),
+      ),
+      startsWith('On 26.12 at 14:05 the “Clear all” button'),
+    );
+    expect(
+      Intl.withLocale('en', () => nekoPhoneCloseText('14:05', swiped: true)),
+      startsWith('At 14:05 NekoVPN was swiped away'),
+    );
+  });
+
+  testWidgets('«clear all» today: the time, and the lock comes first', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    await _pumpSheet(tester, at: DateTime(now.year, now.month, now.day, 0, 5));
+    expect(
+      find.text(nekoPhoneCloseText('00:05', swiped: false)),
+      findsOneWidget,
+    );
+    expect(find.text(nekoPhoneCloseLock), findsOneWidget);
+    expect(find.text(nekoPhoneCloseNoSwipe), findsNothing);
+  });
+
+  testWidgets('a swipe on another day: the date, and no more swipes', (
+    tester,
+  ) async {
+    await _pumpSheet(tester, at: DateTime(2026, 2, 3, 14, 5), swiped: true);
+    expect(
+      find.text(nekoPhoneCloseText('14:05', day: '03.02', swiped: true)),
+      findsOneWidget,
+    );
+    expect(find.text(nekoPhoneCloseNoSwipe), findsOneWidget);
+    expect(find.text(nekoPhoneCloseLock), findsOneWidget);
+  });
+
+  testWidgets('the rows open the autostart list and the battery page', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final methods = <String>[];
+    messenger.setMockMethodCallHandler(_channel, (call) async {
+      methods.add(call.method);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
+    final battery = _Battery();
+    await _pumpSheet(tester, battery: battery);
+    expect(find.byGlyph(AppGlyphs.check), findsNothing);
+
+    await tester.tap(find.text(nekoPhoneCloseAutostart));
+    await tester.tap(find.text(nekoPhoneCloseBattery));
+    await tester.pumpAndSettle();
+    expect(methods, ['openAutostart']);
+    expect(battery.requests, 1);
+    expect(find.text(nekoPhoneCloseBatterySubtitle), findsNothing);
+    expect(find.byGlyph(AppGlyphs.check), findsOneWidget);
+
+    await tester.tap(find.text(nekoPhoneCloseBattery));
+    await tester.pumpAndSettle();
+    expect(battery.requests, 1);
+  });
+
+  testWidgets('«got it» closes the hint and leaves it on', (tester) async {
+    var off = 0;
+    await _pumpSheet(tester, turnOff: () async => off++);
+    await tester.tap(find.text(nekoGotIt));
+    await tester.pumpAndSettle();
+    expect(find.text(nekoPhoneCloseTitle), findsNothing);
+    expect(off, 0);
+  });
+
+  testWidgets('«do not remind» closes the hint and turns it off', (
+    tester,
+  ) async {
+    var off = 0;
+    await _pumpSheet(tester, turnOff: () async => off++);
+    await tester.tap(find.text(currentAppLocalizations.noLongerRemind));
+    await tester.pumpAndSettle();
+    expect(find.text(nekoPhoneCloseTitle), findsNothing);
+    expect(off, 1);
+  });
+
+  testWidgets('on start: the sheet for a close, nothing without one', (
+    tester,
+  ) async {
+    await _pumpApp(tester);
+    NekoPhoneClose? close;
+    unawaited(nekoCheckPhoneClose(android: true, take: () async => close));
+    await tester.pumpAndSettle();
+    expect(find.text(nekoPhoneCloseTitle), findsNothing);
+
+    close = NekoPhoneClose(at: DateTime.now(), swiped: false);
+    unawaited(nekoCheckPhoneClose(android: true, take: () async => close));
+    await tester.pumpAndSettle();
+    expect(find.text(nekoPhoneCloseTitle), findsOneWidget);
+  });
+
+  test('off Android nothing is asked', () async {
+    await nekoCheckPhoneClose(
+      android: false,
+      take: () => fail('asked off Android'),
+    );
+  });
+}
