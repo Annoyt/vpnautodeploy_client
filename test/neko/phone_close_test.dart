@@ -58,11 +58,11 @@ void main() {
     });
 
     test('a forced stop names its cause in a sentence', () {
-      for (final (cause, swiped) in [
-        ('OneKeyClean', false),
-        ('SwipeUpClean', true),
+      for (final (description, swiped) in [
+        ('stop com.nekovpn.client due to OneKeyClean', false),
+        // HyperOS on Android 17.
+        ('[FORCE STOP] stop com.nekovpn.client due to SwipeUpClean', true),
       ]) {
-        final description = 'stop com.nekovpn.client due to $cause';
         final stop = _exit(_noon, description: description);
         expect(nekoLastPhoneClose([stop])!.swiped, swiped);
       }
