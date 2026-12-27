@@ -22,6 +22,9 @@ Future<void> nekoOpenAutostart() {
   return _channel.invokeMethod<void>('openAutostart');
 }
 
+/// The settings of Xiaomi's Security app, two taps from its "Lock apps".
+Future<void> nekoOpenLock() => _channel.invokeMethod<void>('openLock');
+
 /// Xiaomi's recents closed the app under a running VPN.
 class NekoPhoneClose {
   const NekoPhoneClose({required this.at, required this.swiped});

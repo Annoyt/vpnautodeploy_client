@@ -495,18 +495,17 @@ String get nekoPhoneCloseNoSwipe =>
     _isRu ? 'Не смахивайте NekoVPN' : 'Do not swipe NekoVPN away';
 
 String get nekoPhoneCloseNoSwipeSubtitle => _isRu
-    ? 'Смахнутую карточку телефон закрывает вместе с VPN, даже с замком. '
-          'Сворачивайте приложение кнопкой или жестом «Домой».'
-    : 'The phone closes a swiped card with its VPN, even a locked one. Leave '
-          'the app with the Home button or gesture.';
+    ? 'Смахнутую карточку телефон закрывает вместе с VPN, даже если '
+          'приложение закреплено. Сворачивайте его кнопкой или жестом «Домой».'
+    : 'The phone closes a swiped card with its VPN, even if the app is '
+          'locked. Leave it with the Home button or gesture.';
 
-String get nekoPhoneCloseLock =>
-    _isRu ? 'Закрепите NekoVPN замком' : 'Lock NekoVPN in recent apps';
+String get nekoPhoneCloseLock => _isRu ? 'Закрепите NekoVPN' : 'Lock NekoVPN';
 
 String get nekoPhoneCloseLockSubtitle => _isRu
-    ? 'Откройте недавние приложения, удерживайте карточку NekoVPN и нажмите '
-          '«Закрепить».'
-    : 'Open recent apps, hold the NekoVPN card and tap “Lock”.';
+    ? 'Безопасность → Настройки → Ускорение → Закрепленные приложения: '
+          'включите NekoVPN'
+    : 'Security → Settings → Boost speed → Lock apps: turn NekoVPN on';
 
 String get nekoPhoneCloseSettings => _isRu
     ? 'Чтобы телефон сам не закрывал NekoVPN'

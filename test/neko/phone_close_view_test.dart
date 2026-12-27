@@ -121,7 +121,7 @@ void main() {
     expect(find.text(nekoPhoneCloseLock), findsOneWidget);
   });
 
-  testWidgets('the rows open the autostart list and the battery page', (
+  testWidgets('the rows open the pages of the lock, autostart and battery', (
     tester,
   ) async {
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -135,10 +135,11 @@ void main() {
     await _pumpSheet(tester, battery: battery);
     expect(find.byGlyph(AppGlyphs.check), findsNothing);
 
+    await tester.tap(find.text(nekoPhoneCloseLock));
     await tester.tap(find.text(nekoPhoneCloseAutostart));
     await tester.tap(find.text(nekoPhoneCloseBattery));
     await tester.pumpAndSettle();
-    expect(methods, ['openAutostart']);
+    expect(methods, ['openLock', 'openAutostart']);
     expect(battery.requests, 1);
     expect(find.text(nekoPhoneCloseBatterySubtitle), findsNothing);
     expect(find.byGlyph(AppGlyphs.check), findsOneWidget);

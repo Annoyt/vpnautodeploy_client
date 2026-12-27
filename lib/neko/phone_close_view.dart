@@ -91,6 +91,8 @@ class NekoPhoneCloseSheet extends ConsumerWidget {
                 leading: const GlyphIcon(AppGlyphs.lock),
                 title: Text(nekoPhoneCloseLock),
                 subtitle: Text(nekoPhoneCloseLockSubtitle),
+                trailing: const GlyphIcon(AppGlyphs.openExternal),
+                onTap: nekoOpenLock,
               ),
             ],
           ),

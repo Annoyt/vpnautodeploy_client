@@ -61,7 +61,11 @@ class NekoPhoneClosePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Act
                 withContext(Dispatchers.Main) { result.success(exits) }
             }
             "openAutostart" -> {
-                openAutostart()
+                openPage(AUTOSTART_ACTION)
+                result.success(null)
+            }
+            "openLock" -> {
+                openPage(SECURITY_SETTINGS_ACTION, SECURITY_ACTION)
                 result.success(null)
             }
             else -> result.notImplemented()
@@ -82,14 +86,13 @@ class NekoPhoneClosePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Act
         }
     }
 
-    // On MIUI the app's own page has the autostart switch too.
-    private fun openAutostart() {
-        val autostart = Intent(AUTOSTART_ACTION).setPackage(SECURITY_PACKAGE)
-        val details = Intent(
+    // The first page of the Security app that opens, or else the app's own page.
+    private fun openPage(vararg actions: String) {
+        val pages = actions.map { Intent(it).setPackage(SECURITY_PACKAGE) } + Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             "package:${context.packageName}".toUri(),
         )
-        listOf(autostart, details).any(::opens)
+        pages.any(::opens)
     }
 
     private fun opens(page: Intent): Boolean {
@@ -108,6 +111,11 @@ class NekoPhoneClosePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Act
         const val ANY_PID = 0
         const val EVERY_RECORD = 0
         const val AUTOSTART_ACTION = "miui.intent.action.OP_AUTO_START"
+
+        // "Lock apps" itself is closed to other apps; it is two taps from these settings.
+        const val SECURITY_SETTINGS_ACTION =
+            "com.miui.securitycenter.action.SECURITYCENTER_SETTINGS"
+        const val SECURITY_ACTION = "miui.intent.action.SECURITY_CENTER"
         const val SECURITY_PACKAGE = "com.miui.securitycenter"
     }
 }

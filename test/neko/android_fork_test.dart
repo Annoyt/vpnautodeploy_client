@@ -92,6 +92,7 @@ void main() {
       '/neko_phone_close',
       'exits',
       'openAutostart',
+      'openLock',
       'timestamp',
       'importance',
       'description',
