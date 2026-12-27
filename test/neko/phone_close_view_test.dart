@@ -7,7 +7,6 @@ import 'package:fl_clash/neko/phone_close_view.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
-import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +17,9 @@ import '../helpers/glyph_finders.dart';
 import 'neko_ui.dart';
 
 const _channel = MethodChannel('$packageName/neko_phone_close');
+
+/// The test font is far wider than a phone's: the whole sheet needs this.
+const _tall = Size(400, 2000);
 
 class _Battery extends BatteryOptimizationIgnored {
   var requests = 0;
@@ -32,7 +34,11 @@ class _Battery extends BatteryOptimizationIgnored {
   }
 }
 
-Future<void> _pumpApp(WidgetTester tester, {_Battery? battery}) {
+Future<void> _pumpApp(
+  WidgetTester tester, {
+  _Battery? battery,
+  Size size = _tall,
+}) {
   final app = NekoTestApp(
     overrides: [
       batteryOptimizationIgnoredProvider.overrideWith(
@@ -40,7 +46,7 @@ Future<void> _pumpApp(WidgetTester tester, {_Battery? battery}) {
       ),
     ],
   );
-  return app.pump(tester, const SizedBox.shrink());
+  return app.pump(tester, const SizedBox.shrink(), size: size);
 }
 
 Future<void> _pumpSheet(
@@ -49,15 +55,14 @@ Future<void> _pumpSheet(
   bool swiped = false,
   _Battery? battery,
   Future<void> Function()? turnOff,
+  Size size = _tall,
 }) async {
-  await _pumpApp(tester, battery: battery);
+  await _pumpApp(tester, battery: battery, size: size);
   unawaited(
-    showSheet<void>(
-      context: globalState.navigatorKey.currentContext!,
-      builder: (_) => NekoPhoneCloseSheet(
-        close: NekoPhoneClose(at: at ?? DateTime.now(), swiped: swiped),
-        turnOff: turnOff ?? () async {},
-      ),
+    showNekoPhoneClose(
+      globalState.navigatorKey.currentContext!,
+      NekoPhoneClose(at: at ?? DateTime.now(), swiped: swiped),
+      turnOff: turnOff ?? () async {},
     ),
   );
   await tester.pumpAndSettle();
@@ -148,7 +153,7 @@ void main() {
     await _pumpSheet(tester, turnOff: () async => off++);
     await tester.tap(find.text(nekoGotIt));
     await tester.pumpAndSettle();
-    expect(find.text(nekoPhoneCloseTitle), findsNothing);
+    expect(find.byType(NekoPhoneCloseSheet), findsNothing);
     expect(off, 0);
   });
 
@@ -159,8 +164,23 @@ void main() {
     await _pumpSheet(tester, turnOff: () async => off++);
     await tester.tap(find.text(currentAppLocalizations.noLongerRemind));
     await tester.pumpAndSettle();
-    expect(find.text(nekoPhoneCloseTitle), findsNothing);
+    expect(find.byType(NekoPhoneCloseSheet), findsNothing);
     expect(off, 1);
+  });
+
+  testWidgets('on a short screen the buttons scroll into view', (tester) async {
+    await _pumpSheet(tester, size: const Size(400, 700));
+    final gotIt = find.text(nekoGotIt).hitTestable();
+    expect(gotIt, findsNothing);
+    await tester.dragUntilVisible(
+      gotIt,
+      find.byType(ListView),
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(gotIt);
+    await tester.pumpAndSettle();
+    expect(find.byType(NekoPhoneCloseSheet), findsNothing);
   });
 
   testWidgets('on start: the sheet for a close, nothing without one', (
@@ -170,12 +190,12 @@ void main() {
     NekoPhoneClose? close;
     unawaited(nekoCheckPhoneClose(android: true, take: () async => close));
     await tester.pumpAndSettle();
-    expect(find.text(nekoPhoneCloseTitle), findsNothing);
+    expect(find.byType(NekoPhoneCloseSheet), findsNothing);
 
     close = NekoPhoneClose(at: DateTime.now(), swiped: false);
     unawaited(nekoCheckPhoneClose(android: true, take: () async => close));
     await tester.pumpAndSettle();
-    expect(find.text(nekoPhoneCloseTitle), findsOneWidget);
+    expect(find.byType(NekoPhoneCloseSheet), findsOneWidget);
   });
 
   test('off Android nothing is asked', () async {

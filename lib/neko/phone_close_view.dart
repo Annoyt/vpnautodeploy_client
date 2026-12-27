@@ -20,9 +20,19 @@ Future<void> nekoCheckPhoneClose({
   final close = await take();
   final context = globalState.navigatorKey.currentContext;
   if (close == null || context == null || !context.mounted) return;
-  await showSheet<void>(
+  await showNekoPhoneClose(context, close);
+}
+
+/// Tall from the start: the usual lower stop would hide both buttons.
+Future<void> showNekoPhoneClose(
+  BuildContext context,
+  NekoPhoneClose close, {
+  Future<void> Function() turnOff = NekoPhoneCloseStore.turnOff,
+}) {
+  return showSheet<void>(
     context: context,
-    builder: (_) => NekoPhoneCloseSheet(close: close),
+    props: const SheetProps(detents: [0.9]),
+    builder: (_) => NekoPhoneCloseSheet(close: close, turnOff: turnOff),
   );
 }
 
@@ -30,7 +40,7 @@ class NekoPhoneCloseSheet extends ConsumerWidget {
   const NekoPhoneCloseSheet({
     super.key,
     required this.close,
-    this.turnOff = NekoPhoneCloseStore.turnOff,
+    required this.turnOff,
   });
 
   final NekoPhoneClose close;
