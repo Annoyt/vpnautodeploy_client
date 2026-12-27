@@ -190,7 +190,8 @@ class BatteryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
     }
 
     // PowerKeeper's comma-separated "No restrictions" packages, kept for user 0 only.
-    // MIUI 13 has no such setting: there only the allowlist follows the policy.
+    // Null on MIUI 13 and 14, which have no such setting: the allowlist shows the
+    // policy there, though only while the VPN is off.
     private fun noRestrictionApps(): List<String>? {
         val packages = try {
             Settings.System.getString(context.contentResolver, MILLET_NO_RESTRICT_APP)
