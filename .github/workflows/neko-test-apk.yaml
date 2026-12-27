@@ -1,0 +1,106 @@
+# A throwaway branch, not for merging: one arm64 APK to look at the phone close
+# hint on a phone. Without the release key it is com.nekovpn.client.dev, so it
+# installs beside the real app and publishes nothing.
+name: neko-test-apk
+
+on:
+  push:
+    branches:
+      - neko/miui-close-hint-test
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+  GO_VERSION: '1.27.1'
+  NDK_VERSION: r28c
+  CA_BUNDLE: cacert-2026-09-25.pem
+  CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
+
+jobs:
+  apk:
+    name: Test APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: true
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: false
+
+      - name: Setup NDK
+        uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+          add-to-path: true
+          link-to-sdk: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Fetch CA certificates
+        shell: bash
+        run: |
+          bundle=core/Clash.Meta/component/ca/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
+          echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
+
+      - name: Build
+        shell: bash
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          base="$(sed -n 's/^version: *//p' pubspec.yaml | cut -d+ -f1)"
+          day="$(TZ=UTC git show -s --format=%cd --date=format-local:%Y%m%d HEAD)"
+          dart tool/package.dart android --arch arm64 -v \
+            --tag "v$base.nightly.$day.$(git rev-parse --short=7 HEAD)"
+
+      - name: Check the APK
+        shell: bash
+        run: |
+          ls -la dist
+          apk="$(ls dist/*-android-arm64.apk)"
+          bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          "$bt/aapt2" dump badging "$apk" | grep -E '^(package|application-label:|native-code|targetSdkVersion)'
+          [ "$("$bt/aapt2" dump packagename "$apk")" = com.nekovpn.client.dev ]
+          "$bt/apksigner" verify --print-certs "$apk" | grep -E 'certificate (DN|SHA-256 digest):'
+          mkdir -p /tmp/apk && unzip -q -o "$apk" -d /tmp/apk
+          echo "in the Android code:"
+          cat /tmp/apk/classes*.dex | strings | grep -E -o 'neko_phone_close|SECURITYCENTER_SETTINGS|OP_AUTO_START|MILLET_NO_RESTRICT_APP' | sort | uniq -c
+          echo "in the Dart code:"
+          strings /tmp/apk/lib/arm64-v8a/libapp.so | grep -o 'neko_phone_close.json' | sort | uniq -c
+          sha256sum "$apk"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nekovpn-test-apk
+          path: dist/*-android-arm64.apk
+          if-no-files-found: error
+          retention-days: 3
