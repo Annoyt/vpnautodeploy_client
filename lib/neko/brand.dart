@@ -468,3 +468,65 @@ String get nekoAboutSubtitle =>
 
 String nekoCannotOpen(String target) =>
     _isRu ? 'Не получилось открыть: $target' : 'Could not open $target';
+
+String get nekoPhoneCloseTitle =>
+    _isRu ? 'Почему пропал VPN' : 'Why the VPN went off';
+
+String nekoPhoneCloseWhen(String time, {String? day}) {
+  if (_isRu) return day == null ? 'В $time' : '$day в $time';
+  return day == null ? 'At $time' : 'On $day at $time';
+}
+
+/// Buttons of MIUI and HyperOS go by the names they have there.
+String nekoPhoneCloseByClearAll(String when) => _isRu
+    ? '$when кнопка «Очистить все» (×) в недавних приложениях закрыла '
+          'NekoVPN, и VPN отключился.'
+    : '$when the “Clear all” button (×) in recent apps closed NekoVPN, and '
+          'the VPN went off.';
+
+String nekoPhoneCloseBySwipe(String when) => _isRu
+    ? '$when карточку NekoVPN смахнули из недавних приложений, и VPN '
+          'отключился.'
+    : '$when NekoVPN was swiped away from recent apps, and the VPN went off.';
+
+String nekoPhoneCloseWithScreenOff(String when) => _isRu
+    ? '$when телефон сам закрыл NekoVPN, пока экран был погашен: так он '
+          'экономит батарею. VPN отключился.'
+    : '$when the phone closed NekoVPN by itself while the screen was off, to '
+          'save battery. The VPN went off.';
+
+String get nekoPhoneCloseMain => _isRu ? 'Главное' : 'The main thing';
+
+String get nekoPhoneCloseNoSwipe =>
+    _isRu ? 'Не смахивайте NekoVPN' : 'Do not swipe NekoVPN away';
+
+String get nekoPhoneCloseNoSwipeSubtitle => _isRu
+    ? 'Смахнутую карточку телефон закрывает вместе с VPN, даже если '
+          'приложение закреплено. Сворачивайте его кнопкой или жестом «Домой».'
+    : 'The phone closes a swiped card with its VPN, even if the app is '
+          'locked. Leave it with the Home button or gesture.';
+
+String get nekoPhoneCloseLock => _isRu ? 'Закрепите NekoVPN' : 'Lock NekoVPN';
+
+String get nekoPhoneCloseLockSubtitle => _isRu
+    ? 'Безопасность → Настройки → Ускорение → Закрепленные приложения: '
+          'включите NekoVPN'
+    : 'Security → Settings → Boost speed → Lock apps: turn NekoVPN on';
+
+String get nekoPhoneCloseSettings => _isRu
+    ? 'Чтобы NekoVPN работал в фоне'
+    : 'So NekoVPN keeps running in the background';
+
+String get nekoPhoneCloseAutostart =>
+    _isRu ? 'Разрешите автозапуск' : 'Allow autostart';
+
+String get nekoPhoneCloseAutostartSubtitle =>
+    _isRu ? 'Включите NekoVPN в списке' : 'Turn NekoVPN on in the list';
+
+String get nekoPhoneCloseBattery =>
+    _isRu ? 'Снимите ограничения батареи' : 'Lift the battery limits';
+
+String get nekoPhoneCloseBatterySubtitle =>
+    _isRu ? 'Выберите «Нет ограничений»' : 'Choose “No restrictions”';
+
+String get nekoGotIt => _isRu ? 'Понятно' : 'Got it';

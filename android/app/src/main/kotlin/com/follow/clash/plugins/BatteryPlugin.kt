@@ -181,21 +181,24 @@ class BatteryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
     // app, the allowlist alone does not stop PowerKeeper freezing it, and PowerKeeper
     // drops a running VPN from the allowlist while the list follows the user's policy.
     private fun isIgnoringOptimizations(): Boolean {
-        if (isXiaomi) {
-            return context.packageName in noRestrictionApps()
+        val unrestricted = if (isXiaomi) noRestrictionApps() else null
+        if (unrestricted != null) {
+            return context.packageName in unrestricted
         }
         return context.getSystemService(PowerManager::class.java)
             ?.isIgnoringBatteryOptimizations(context.packageName) ?: false
     }
 
     // PowerKeeper's comma-separated "No restrictions" packages, kept for user 0 only.
-    private fun noRestrictionApps(): List<String> {
+    // Null on MIUI 13 and 14, which have no such setting: the allowlist shows the
+    // policy there, though only while the VPN is off.
+    private fun noRestrictionApps(): List<String>? {
         val packages = try {
             Settings.System.getString(context.contentResolver, MILLET_NO_RESTRICT_APP)
         } catch (_: SecurityException) {
             null
         }
-        return packages?.split(',')?.map { it.trim() }.orEmpty()
+        return packages?.split(',')?.map { it.trim() }
     }
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {

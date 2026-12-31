@@ -4,6 +4,7 @@ import com.follow.clash.plugins.AppPlugin
 import com.follow.clash.plugins.BatteryPlugin
 import com.follow.clash.plugins.LinkPlugin
 import com.follow.clash.plugins.NekoNetstatPlugin
+import com.follow.clash.plugins.NekoPhoneClosePlugin
 import com.follow.clash.plugins.ServicePlugin
 import com.follow.clash.plugins.TilePlugin
 import com.follow.clash.plugins.WifiSsidPlugin
@@ -19,6 +20,7 @@ class MainActivity : FlutterActivity() {
         flutterEngine.plugins.add(ServicePlugin())
         flutterEngine.plugins.add(TilePlugin())
         flutterEngine.plugins.add(NekoNetstatPlugin())
+        flutterEngine.plugins.add(NekoPhoneClosePlugin())
         flutterEngine.plugins.add(WifiSsidPlugin())
         ServiceState.attachFlutterEngine(flutterEngine)
     }

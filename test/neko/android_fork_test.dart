@@ -83,4 +83,26 @@ void main() {
       contains('"$nekoNetstatCellFile"'),
     );
   });
+
+  test('the phone close hint: both sides use the same names', () {
+    const plugins = 'android/app/src/main/kotlin/com/follow/clash/plugins';
+    final plugin = _read('$plugins/NekoPhoneClosePlugin.kt');
+    final dart = _read('lib/neko/phone_close.dart');
+    for (final name in [
+      '/neko_phone_close',
+      'exits',
+      'openAutostart',
+      'openLock',
+      'timestamp',
+      'importance',
+      'description',
+    ]) {
+      expect(plugin, contains('$name"'));
+      expect(dart, contains("$name'"));
+    }
+    expect(
+      _read('android/app/src/main/kotlin/com/follow/clash/MainActivity.kt'),
+      contains('plugins.add(NekoPhoneClosePlugin())'),
+    );
+  });
 }

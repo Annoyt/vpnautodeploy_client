@@ -13,6 +13,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/neko/bypass.dart';
 import 'package:fl_clash/neko/layout.dart';
+import 'package:fl_clash/neko/phone_close_view.dart';
 import 'package:fl_clash/neko/port.dart';
 import 'package:fl_clash/neko/view_mode.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -208,6 +209,7 @@ class Bootstrap {
     unawaited(_container.read(mitmModulesActionProvider.notifier).autoUpdate());
     await bootGuard.markRunning();
     unawaited(_container.read(locationPermissionsProvider.notifier).refresh());
+    unawaited(nekoCheckPhoneClose(android: system.isAndroid));
   }
 
   Future<void> _showCrashRecoveryTip() async {
