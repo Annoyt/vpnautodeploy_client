@@ -52,7 +52,7 @@ Future<void> _pumpApp(
 Future<void> _pumpSheet(
   WidgetTester tester, {
   DateTime? at,
-  bool swiped = false,
+  NekoPhoneCloseCause cause = NekoPhoneCloseCause.clearAll,
   _Battery? battery,
   Future<void> Function()? turnOff,
   Size size = _tall,
@@ -61,7 +61,7 @@ Future<void> _pumpSheet(
   unawaited(
     showNekoPhoneClose(
       globalState.navigatorKey.currentContext!,
-      NekoPhoneClose(at: at ?? DateTime.now(), swiped: swiped),
+      NekoPhoneClose(at: at ?? DateTime.now(), cause: cause),
       turnOff: turnOff ?? () async {},
     ),
   );
@@ -70,30 +70,39 @@ Future<void> _pumpSheet(
 
 void main() {
   test('what happened, in both languages', () {
-    expect(
-      Intl.withLocale('ru', () => nekoPhoneCloseText('14:05', swiped: false)),
-      'В 14:05 кнопка «Очистить все» (×) в недавних приложениях закрыла '
-      'NekoVPN, и VPN отключился.',
-    );
-    expect(
-      Intl.withLocale(
-        'ru',
-        () => nekoPhoneCloseText('14:05', day: '26.12', swiped: true),
-      ),
-      '26.12 в 14:05 карточку NekoVPN смахнули из недавних приложений, и VPN '
-      'отключился.',
-    );
-    expect(
-      Intl.withLocale(
-        'en',
-        () => nekoPhoneCloseText('14:05', day: '26.12', swiped: false),
-      ),
-      startsWith('On 26.12 at 14:05 the “Clear all” button'),
-    );
-    expect(
-      Intl.withLocale('en', () => nekoPhoneCloseText('14:05', swiped: true)),
-      startsWith('At 14:05 NekoVPN was swiped away'),
-    );
+    Intl.withLocale('ru', () {
+      final today = nekoPhoneCloseWhen('14:05');
+      expect(
+        nekoPhoneCloseByClearAll(today),
+        'В 14:05 кнопка «Очистить все» (×) в недавних приложениях закрыла '
+        'NekoVPN, и VPN отключился.',
+      );
+      expect(
+        nekoPhoneCloseBySwipe(nekoPhoneCloseWhen('14:05', day: '26.12')),
+        '26.12 в 14:05 карточку NekoVPN смахнули из недавних приложений, и VPN '
+        'отключился.',
+      );
+      expect(
+        nekoPhoneCloseWithScreenOff(today),
+        'В 14:05 телефон сам закрыл NekoVPN, пока экран был погашен: так он '
+        'экономит батарею. VPN отключился.',
+      );
+    });
+    Intl.withLocale('en', () {
+      final today = nekoPhoneCloseWhen('14:05');
+      expect(
+        nekoPhoneCloseByClearAll(nekoPhoneCloseWhen('14:05', day: '26.12')),
+        startsWith('On 26.12 at 14:05 the “Clear all” button'),
+      );
+      expect(
+        nekoPhoneCloseBySwipe(today),
+        startsWith('At 14:05 NekoVPN was swiped away'),
+      );
+      expect(
+        nekoPhoneCloseWithScreenOff(today),
+        startsWith('At 14:05 the phone closed NekoVPN by itself'),
+      );
+    });
   });
 
   testWidgets('«clear all» today: the time, and the lock comes first', (
@@ -102,7 +111,7 @@ void main() {
     final now = DateTime.now();
     await _pumpSheet(tester, at: DateTime(now.year, now.month, now.day, 0, 5));
     expect(
-      find.text(nekoPhoneCloseText('00:05', swiped: false)),
+      find.text(nekoPhoneCloseByClearAll(nekoPhoneCloseWhen('00:05'))),
       findsOneWidget,
     );
     expect(find.text(nekoPhoneCloseLock), findsOneWidget);
@@ -112,13 +121,29 @@ void main() {
   testWidgets('a swipe on another day: the date, and no more swipes', (
     tester,
   ) async {
-    await _pumpSheet(tester, at: DateTime(2026, 2, 3, 14, 5), swiped: true);
-    expect(
-      find.text(nekoPhoneCloseText('14:05', day: '03.02', swiped: true)),
-      findsOneWidget,
+    await _pumpSheet(
+      tester,
+      at: DateTime(2026, 2, 3, 14, 5),
+      cause: NekoPhoneCloseCause.swipe,
     );
+    final when = nekoPhoneCloseWhen('14:05', day: '03.02');
+    expect(find.text(nekoPhoneCloseBySwipe(when)), findsOneWidget);
     expect(find.text(nekoPhoneCloseNoSwipe), findsOneWidget);
     expect(find.text(nekoPhoneCloseLock), findsOneWidget);
+  });
+
+  testWidgets('closed by the phone with the screen off: only the lock', (
+    tester,
+  ) async {
+    await _pumpSheet(
+      tester,
+      at: DateTime(2026, 2, 3, 3, 5),
+      cause: NekoPhoneCloseCause.screenOff,
+    );
+    final when = nekoPhoneCloseWhen('03:05', day: '03.02');
+    expect(find.text(nekoPhoneCloseWithScreenOff(when)), findsOneWidget);
+    expect(find.text(nekoPhoneCloseLock), findsOneWidget);
+    expect(find.text(nekoPhoneCloseNoSwipe), findsNothing);
   });
 
   testWidgets('the rows open the pages of the lock, autostart and battery', (
@@ -193,7 +218,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NekoPhoneCloseSheet), findsNothing);
 
-    close = NekoPhoneClose(at: DateTime.now(), swiped: false);
+    close = NekoPhoneClose(
+      at: DateTime.now(),
+      cause: NekoPhoneCloseCause.clearAll,
+    );
     unawaited(nekoCheckPhoneClose(android: true, take: () async => close));
     await tester.pumpAndSettle();
     expect(find.byType(NekoPhoneCloseSheet), findsOneWidget);

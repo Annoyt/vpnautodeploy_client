@@ -49,22 +49,41 @@ void main() {
     test('the last «clear all» under a running VPN', () {
       final close = nekoLastPhoneClose(_phone)!;
       expect(close.at, _lastClose);
-      expect(close.swiped, isFalse);
+      expect(close.cause, NekoPhoneCloseCause.clearAll);
     });
 
     test('a card swiped away', () {
       final swipe = _exit(_noon, description: 'SwipeUpClean');
-      expect(nekoLastPhoneClose([swipe])!.swiped, isTrue);
+      expect(nekoLastPhoneClose([swipe])!.cause, NekoPhoneCloseCause.swipe);
+    });
+
+    test('the phone itself with the screen off, with or without figures', () {
+      for (final figures in [
+        '',
+        ' over +25m0s200ms used +1m34s946ms (6.3288894%) threshold 2.0',
+      ]) {
+        final kill = _exit(_noon, description: 'ScreenOffCPUCheckKill$figures');
+        expect(
+          nekoLastPhoneClose([kill])!.cause,
+          NekoPhoneCloseCause.screenOff,
+        );
+      }
     });
 
     test('a forced stop names its cause in a sentence', () {
-      for (final (description, swiped) in [
-        ('stop com.nekovpn.client due to OneKeyClean', false),
+      for (final (description, cause) in [
+        (
+          'stop com.nekovpn.client due to OneKeyClean',
+          NekoPhoneCloseCause.clearAll,
+        ),
         // HyperOS on Android 17.
-        ('[FORCE STOP] stop com.nekovpn.client due to SwipeUpClean', true),
+        (
+          '[FORCE STOP] stop com.nekovpn.client due to SwipeUpClean',
+          NekoPhoneCloseCause.swipe,
+        ),
       ]) {
         final stop = _exit(_noon, description: description);
-        expect(nekoLastPhoneClose([stop])!.swiped, swiped);
+        expect(nekoLastPhoneClose([stop])!.cause, cause);
       }
     });
 

@@ -49,13 +49,17 @@ class NekoPhoneCloseSheet extends ConsumerWidget {
   String get _text {
     final at = close.at;
     final today = at.show == DateTime.now().show;
-    return nekoPhoneCloseText(
+    final when = nekoPhoneCloseWhen(
       at.showTime.substring(0, 5),
       day: today
           ? null
           : '${getDateStringLast2(at.day)}.${getDateStringLast2(at.month)}',
-      swiped: close.swiped,
     );
+    return switch (close.cause) {
+      NekoPhoneCloseCause.clearAll => nekoPhoneCloseByClearAll(when),
+      NekoPhoneCloseCause.swipe => nekoPhoneCloseBySwipe(when),
+      NekoPhoneCloseCause.screenOff => nekoPhoneCloseWithScreenOff(when),
+    };
   }
 
   @override
@@ -81,7 +85,7 @@ class NekoPhoneCloseSheet extends ConsumerWidget {
           generateSection(
             title: nekoPhoneCloseMain,
             items: [
-              if (close.swiped)
+              if (close.cause == NekoPhoneCloseCause.swipe)
                 ListItem(
                   leading: const GlyphIcon(AppGlyphs.block),
                   title: Text(nekoPhoneCloseNoSwipe),

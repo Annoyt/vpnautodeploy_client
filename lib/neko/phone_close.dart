@@ -10,10 +10,7 @@ const nekoPhoneCloseFile = 'neko_phone_close.json';
 
 const _channel = MethodChannel('$packageName/neko_phone_close');
 const _foregroundService = 125;
-const _clearAll = 'OneKeyClean';
-const _swipe = 'SwipeUpClean';
 const _quiet = Duration(days: 1);
-final _cause = RegExp('\\b($_clearAll|$_swipe)\\b');
 
 /// How Android says the app last ended, newest first; empty before Android 11.
 Future<Object?> nekoPhoneExits() => _channel.invokeMethod<Object?>('exits');
@@ -25,23 +22,41 @@ Future<void> nekoOpenAutostart() {
 /// The settings of Xiaomi's Security app, two taps from its "Lock apps".
 Future<void> nekoOpenLock() => _channel.invokeMethod<void>('openLock');
 
-/// Xiaomi's recents closed the app under a running VPN.
+enum NekoPhoneCloseCause {
+  clearAll('OneKeyClean'),
+  swipe('SwipeUpClean'),
+  screenOff('ScreenOffCPUCheckKill');
+
+  const NekoPhoneCloseCause(this._miuiName);
+
+  final String _miuiName;
+
+  static NekoPhoneCloseCause? of(String description) {
+    return values
+        .where(
+          (cause) => RegExp('\\b${cause._miuiName}\\b').hasMatch(description),
+        )
+        .firstOrNull;
+  }
+}
+
+/// Xiaomi's system closed the app under a running VPN.
 class NekoPhoneClose {
-  const NekoPhoneClose({required this.at, required this.swiped});
+  const NekoPhoneClose({required this.at, required this.cause});
 
   final DateTime at;
-  final bool swiped;
+  final NekoPhoneCloseCause cause;
 
   static NekoPhoneClose? fromRecord(Object? record) {
     if (record is! Map || record['importance'] != _foregroundService) {
       return null;
     }
     final at = record['timestamp'];
-    final cause = _cause.firstMatch('${record['description']}')?[1];
+    final cause = NekoPhoneCloseCause.of('${record['description']}');
     if (at is! int || cause == null) return null;
     return NekoPhoneClose(
       at: DateTime.fromMillisecondsSinceEpoch(at),
-      swiped: cause == _swipe,
+      cause: cause,
     );
   }
 }
