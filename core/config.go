@@ -165,6 +165,7 @@ func applyConfig(params *SetupParams) error {
 		cfg = fallback
 	}
 
+	gateNekoGroups(cfg)
 	currentConfig = cfg
 	hub.ApplyConfig(cfg)
 	currentRuleTable.observe()
