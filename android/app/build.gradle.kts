@@ -61,7 +61,7 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
-            applicationIdSuffix = ".idletest"
+            applicationIdSuffix = ".test2"
         }
 
         release {
@@ -71,7 +71,7 @@ android {
                 signingConfig = signingConfigs.getByName("release")
             } else {
                 signingConfig = signingConfigs.getByName("debug")
-                applicationIdSuffix = ".idletest"
+                applicationIdSuffix = ".test2"
             }
 
             proguardFiles(
