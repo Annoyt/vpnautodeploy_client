@@ -94,7 +94,7 @@ jobs:
           echo "in the Android code:"
           cat /tmp/apk/classes*.dex | strings | grep -E -o 'neko_phone_close|SECURITYCENTER_SETTINGS|OP_AUTO_START|MILLET_NO_RESTRICT_APP' | sort | uniq -c
           echo "in the Dart code:"
-          strings /tmp/apk/lib/arm64-v8a/libapp.so | grep -o 'neko_phone_close.json' | sort | uniq -c
+          strings /tmp/apk/lib/arm64-v8a/libapp.so | grep -E -o 'neko_phone_close.json|ScreenOffCPUCheckKill' | sort | uniq -c
           sha256sum "$apk"
 
       - name: Upload artifact
@@ -103,4 +103,4 @@ jobs:
           name: nekovpn-test-apk
           path: dist/*-android-arm64.apk
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 14
